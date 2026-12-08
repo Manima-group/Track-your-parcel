@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Parcel Tracker System Demo</title>
+<meta name="claude:search" content="A working demo of a campus parcel and mailroom tracking system with simulated single sign-on, OCR label capture, barcode and QR labels, request approval workflow, driver dispatch with e-signature proof of delivery, audit trail, notifications and reports. Users switch between administrator, mailroom, driver and recipient roles across nine mailrooms. It looks like a clean maroon and white operations console, similar to enterprise mailroom or courier management software.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, exact operations console for a university mail service.
+   IDEA: the mailroom's own pigeonhole board and the thermal shipping label.
+   PICTURE: a live 9-mailroom board on the dashboard; real Code 128 + QR labels.
+   COLOUR and TYPE: Qatar maroon field, white paper, steel panels; Inter Tight + Inter.
+   LAYOUT: left rail of views, top bar with role and live state, content up to 1240px. */
+:root{color-scheme:light dark;--hf:"Inter Tight",Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+--bg:light-dark(#f3f4f6,#121417);--panel:light-dark(#ffffff,#1b1e23);--steel:light-dark(#e4e7eb,#262a31);
+--ink:light-dark(#14161a,#eef0f3);--mute:light-dark(#5b6270,#9aa3b2);--line:light-dark(#d9dde3,#30353d);
+--mar:#8a1538;--mar2:light-dark(#8a1538,#e0698f);--marbg:light-dark(#f7e8ed,#3a1a25);
+--green:light-dark(#0f7a3d,#5fd394);--greenbg:light-dark(#e3f5ea,#163a26);--amber:light-dark(#9a5b00,#f3b65a);--amberbg:light-dark(#fff1d6,#3b2c12);
+--blue:light-dark(#1d4ed8,#8fb0ff);--bluebg:light-dark(#e5ecfd,#1c2742);--red:light-dark(#c0261b,#ff8a80);--redbg:light-dark(#fde7e5,#43201d);
+--grey:light-dark(#4b5563,#b6bdc8);--greybg:light-dark(#eceef1,#2a2e35)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:var(--hf);line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(24px,3vw,32px)}h2{font-size:19px}h3{font-size:16px}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{font-size:16px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 11px;min-height:44px;width:100%}
+textarea{min-height:90px;resize:vertical}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--mar2) 55%,transparent);outline-offset:2px}
+label{display:block;font-size:13px;color:var(--mute);font-weight:500}
+label>input,label>select,label>textarea{margin-top:4px;color:var(--ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:600;font-size:14px;white-space:nowrap;text-decoration:none}
+.btn:hover{border-color:var(--mar2)}
+.btn.p{background:var(--mar);border-color:var(--mar);color:#fff}.btn.p:hover{filter:brightness(1.12)}
+.btn.d{color:var(--red)}.btn.s{min-height:34px;padding:5px 10px;font-size:13px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.app{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100vh}
+.rail{background:var(--mar);color:#fff;padding:18px 12px;position:sticky;top:0;height:100vh;overflow:auto;display:flex;flex-direction:column;gap:4px}
+.brand{display:flex;gap:10px;align-items:center;padding:4px 8px 16px}
+.brand b{font-family:var(--hf);font-size:17px;line-height:1.1}
+.brand small{display:block;opacity:.75;font-size:12px;font-weight:400}
+.rail a{color:#fff;text-decoration:none;padding:10px 12px;border-radius:8px;font-weight:500;display:flex;justify-content:space-between;align-items:center;min-height:42px}
+.rail a:hover{background:rgba(255,255,255,.1)}.rail a.on{background:#fff;color:var(--mar)}
+.rail .cnt{background:rgba(255,255,255,.22);border-radius:99px;font-size:12px;padding:1px 8px}.rail a.on .cnt{background:var(--marbg)}
+.rail .foot{margin-top:auto;font-size:12px;opacity:.8;padding:12px 8px 0;border-top:1px solid rgba(255,255,255,.2)}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px max(2.5vw,16px);background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+.top .who{margin-left:auto;display:flex;align-items:center;gap:10px}
+.av{width:34px;height:34px;border-radius:50%;background:var(--marbg);color:var(--mar2);display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);border:1px solid var(--line);border-radius:99px;padding:5px 10px;cursor:pointer;background:none;min-height:34px}
+.live i{width:9px;height:9px;border-radius:50%;background:var(--grey)}.live.on i{background:#16a34a;box-shadow:0 0 0 0 rgba(22,163,74,.6);animation:pulse 1.6s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 8px rgba(22,163,74,0)}100%{box-shadow:0 0 0 0 rgba(22,163,74,0)}}
+@media (prefers-reduced-motion:reduce){.live.on i{animation:none}.scanline{animation:none!important}}
+main{padding:22px max(2.5vw,16px) 60px;max-width:1280px;width:100%}
+.hd{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.hd p{margin:6px 0 0;color:var(--mute)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card>h2,.card>h3{margin-bottom:12px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g64{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kpi span{font-size:13px;color:var(--mute)}.kpi b{display:block;font:700 clamp(24px,2.6vw,30px)/1.1 var(--hf);margin-top:4px;white-space:nowrap}
+.kpi small{color:var(--mute);font-size:12px}
+.kpi.hot{background:var(--mar);color:#fff;border-color:var(--mar)}.kpi.hot span,.kpi.hot small{color:#f4d7e0}
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.mr{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--panel);cursor:pointer;text-align:left;display:block;width:100%}
+.mr:hover{border-color:var(--mar2)}
+.mr b{font-family:var(--hf);font-size:15px;display:block}.mr small{color:var(--mute);font-size:12px}
+.mr .slots{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;margin:10px 0 8px}
+.mr .slots i{height:9px;border-radius:2px;background:var(--steel)}.mr .slots i.f{background:var(--mar2)}.mr .slots i.o{background:var(--amber)}
+.mr .row{display:flex;flex-wrap:wrap;gap:2px 10px;justify-content:space-between;font-size:12px;color:var(--mute)}
+.mr .row b{display:inline;font-size:13px;color:var(--ink)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--mute);font-size:12.5px;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+tr.click{cursor:pointer}tr.click:hover td{background:color-mix(in srgb,var(--steel) 45%,transparent)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.nw{white-space:nowrap}a{color:var(--mar2)}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+.mute{color:var(--mute)}.sm{font-size:13px}
+.b{display:inline-block;align-self:flex-start;line-height:1.5;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap;background:var(--greybg);color:var(--grey)}
+.b.green{background:var(--greenbg);color:var(--green)}.b.amber{background:var(--amberbg);color:var(--amber)}.b.blue{background:var(--bluebg);color:var(--blue)}.b.red{background:var(--redbg);color:var(--red)}.b.mar{background:var(--marbg);color:var(--mar2)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px}
+.tools>*{flex:1 1 150px}.tools .btn{flex:0 0 auto}
+.feed{list-style:none;margin:0;padding:0}
+.feed li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.feed li:last-child{border:0}
+.dot{width:10px;height:10px;border-radius:50%;margin-top:5px;background:var(--grey)}
+.dot.green{background:var(--green)}.dot.amber{background:var(--amber)}.dot.blue{background:var(--blue)}.dot.red{background:var(--red)}.dot.mar{background:var(--mar2)}
+.tl{list-style:none;margin:0;padding:0 0 0 14px;border-left:2px solid var(--line)}
+.tl li{position:relative;padding:0 0 14px 14px}.tl li::before{content:"";position:absolute;left:-21px;top:5px;width:12px;height:12px;border-radius:50%;background:var(--panel);border:3px solid var(--mar2)}
+.tl .t{font-size:12px;color:var(--mute)}
+.steps{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0 14px}
+.steps span{flex:1 1 90px;text-align:center;font-size:12px;padding:6px 4px;border-radius:6px;background:var(--steel);color:var(--mute);font-weight:600}
+.steps span.done{background:var(--marbg);color:var(--mar2)}.steps span.cur{background:var(--mar);color:#fff}
+.bars .r{display:grid;grid-template-columns:minmax(90px,150px) minmax(0,1fr) 54px;gap:10px;align-items:center;font-size:13px;margin:7px 0}
+.bars .t{height:12px;background:var(--steel);border-radius:4px;overflow:hidden}.bars .t i{display:block;height:100%;background:var(--mar2);border-radius:4px}
+.fig{position:relative;min-height:240px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin-top:8px}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.scroll{overflow-x:auto}
+.ov{position:fixed;inset:0;background:rgba(10,12,16,.55);display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;z-index:50;overflow:auto}
+.dlg{background:var(--panel);border-radius:14px;width:min(760px,100%);padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.35);position:relative}
+.dlg .x{position:absolute;top:10px;right:10px;width:40px;height:40px;border:0;background:none;font-size:22px;cursor:pointer;color:var(--mute)}
+.dlg h2{margin:0 40px 12px 0}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 16px;font-size:14px}
+.kv div span{display:block;font-size:12px;color:var(--mute)}
+.lbl{background:#fff;color:#111;border:2px solid #111;border-radius:6px;padding:12px;width:100%;max-width:400px;font:13px/1.35 Inter,Arial,sans-serif}
+.lbl .top2{display:flex;justify-content:space-between;border-bottom:2px solid #111;padding-bottom:6px;margin-bottom:6px;font-weight:700}
+.lbl .big{font:700 20px/1.1 var(--hf);margin:4px 0}
+.lbl svg.bc{width:100%;height:70px;display:block;margin:6px 0 2px}
+.lbl .row2{display:flex;gap:10px;align-items:flex-end;justify-content:space-between}
+.qr{display:inline-block;background:#fff;line-height:0;padding:4px}.qr svg{display:block}
+.sample{position:relative;cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--steel);text-align:left;width:100%;overflow:hidden}
+.sample:hover{border-color:var(--mar2)}
+.sample .lbl{font-size:11.5px;transform-origin:top left}
+.scanline{position:absolute;left:0;right:0;height:3px;background:#e11d48;box-shadow:0 0 12px #e11d48;top:0;animation:scan 1.1s ease-in-out infinite alternate}
+@keyframes scan{to{top:calc(100% - 3px)}}
+.conf{font-size:11px;font-weight:600;margin-left:6px}.conf.hi{color:var(--green)}.conf.lo{color:var(--amber)}
+.sig{width:100%;height:160px;border:2px dashed var(--line);border-radius:10px;background:#fff;touch-action:none;display:block}
+.task{border:1px solid var(--line);border-left:4px solid var(--mar2);border-radius:10px;padding:12px;background:var(--panel);margin-bottom:10px}
+.task.done{border-left-color:var(--green);opacity:.85}.task.fail{border-left-color:var(--red)}
+.task .route{font-weight:600;margin:4px 0}
+.lane{background:var(--steel);border-radius:12px;padding:10px;min-height:120px}
+.lane h3{font-size:14px;margin:2px 4px 10px;display:flex;justify-content:space-between}
+.mini{background:var(--panel);border-radius:8px;padding:8px 10px;margin-bottom:6px;font-size:13px;border:1px solid var(--line)}
+.matrix td,.matrix th{text-align:center}.matrix td:first-child,.matrix th:first-child{text-align:left}
+.matrix input{width:22px;height:22px;min-height:0;accent-color:var(--mar)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:14px;overflow-x:auto}
+.tabs button{border:0;background:none;padding:10px 14px;font-weight:600;color:var(--mute);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap;min-height:44px}
+.tabs button.on{color:var(--mar2);border-bottom-color:var(--mar2)}
+.meter{height:10px;background:var(--steel);border-radius:99px;overflow:hidden;margin:8px 0}.meter i{display:block;height:100%;background:var(--mar2)}
+.toast{position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:8px;z-index:60;max-width:min(380px,calc(100vw - 32px))}
+.toast div{background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.note{font-size:12.5px;color:var(--mute);margin-top:10px}
+.empty{padding:24px;text-align:center;color:var(--mute)}
+.login{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+.login .l{background:var(--mar);color:#fff;padding:clamp(28px,6vw,72px);display:flex;flex-direction:column;justify-content:center;gap:18px}
+.login .l h1{font-size:clamp(32px,4.4vw,52px);line-height:1.05}
+.login .l p{max-width:46ch;opacity:.88;margin:0;font-size:17px}
+.login .r{padding:clamp(24px,5vw,64px);display:flex;flex-direction:column;justify-content:center;gap:12px;background:var(--panel)}
+.acct{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);cursor:pointer;min-height:60px}
+.acct:hover{border-color:var(--mar2)}.acct div{flex:1}.acct small{display:block;color:var(--mute)}
+.pig{display:grid;grid-template-columns:repeat(9,1fr);gap:5px;max-width:420px}
+.pig i{aspect-ratio:1.4;border-radius:4px;background:rgba(255,255,255,.14)}.pig i.f{background:#fff}
+.hide{display:none!important}
+@media(max-width:1020px){.g3{grid-template-columns:repeat(2,minmax(0,1fr))}.board{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:860px){.app{grid-template-columns:1fr}
+ .rail{position:sticky;top:0;height:auto;flex-direction:row;overflow-x:auto;padding:8px;z-index:30;gap:2px}
+ .rail{align-items:center}.rail .brand,.rail .foot{display:none}.rail a{white-space:nowrap;flex:none;padding:8px 12px;min-height:40px}
+ .top{position:static}.g2,.g64,.g3{grid-template-columns:1fr}.login{grid-template-columns:1fr}}
+@media(max-width:600px){.board{grid-template-columns:1fr 1fr}main{padding-top:16px}table{font-size:13px}
+ .stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-size:12px}.stack td:empty{display:none}
+ .top .who .nm{display:none}.bars .r{grid-template-columns:90px minmax(0,1fr) 44px}}
+@media print{body *{visibility:hidden}.printarea,.printarea *{visibility:visible}.printarea{position:absolute;left:0;top:0}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div id="app"><p style="padding:40px">Loading Parcel Tracker demo…</p></div>
+<div id="modal"></div>
+<div class="toast" id="toast"></div>
+<script>
+{
+'use strict';
+/* ---------- utilities ---------- */
+const H=3600e3,D=24*H,KEY='ptdemo.v1';
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const fmtT=ts=>{if(!ts)return'';const d=new Date(ts);return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})+' '+pad(d.getHours())+':'+pad(d.getMinutes())};
+const fmtD=ts=>new Date(ts).toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short'});
+const ago=ts=>{const m=Math.round((Date.now()-ts)/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'};
+const dur=ms=>ms<H?Math.max(1,Math.round(ms/60000))+' min':ms<2*D?(ms/H).toFixed(1)+' h':(ms/D).toFixed(1)+' d';
+const dayStart=ts=>{const d=new Date(ts);d.setHours(0,0,0,0);return d.getTime()};
+const localDate=ts=>{const d=new Date(ts);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const localDT=ts=>localDate(ts)+'T'+pad(new Date(ts).getHours())+':'+pad(new Date(ts).getMinutes());
+const initials=n=>n.replace(/^(Dr\.|Prof\.)\s*/,'').split(/\s+/).map(s=>s[0]).slice(0,2).join('').toUpperCase();
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+let R=rng(Date.now()%100000);const pick=a=>a[Math.floor(R()*a.length)];const rint=(a,b)=>a+Math.floor(R()*(b-a+1));
+const digits=n=>Array.from({length:n},()=>rint(0,9)).join('');
+
+/* ---------- Code 128-B barcode (SVG) ---------- */
+const C128='212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232 2331112'.split(' ');
+function code128(txt){
+  const vals=[104];for(const ch of String(txt)){const c=ch.charCodeAt(0)-32;vals.push(c>=0&&c<95?c:0)}
+  let sum=104;vals.slice(1).forEach((v,i)=>sum+=v*(i+1));vals.push(sum%103,106);
+  let x=10,rects='';for(const v of vals){const p=C128[v];for(let i=0;i<p.length;i++){const w=+p[i];if(i%2===0)rects+=`<rect x="${x}" y="0" width="${w}" height="60"/>`;x+=w}}
+  return `<svg class="bc" viewBox="0 0 ${x+10} 60" preserveAspectRatio="none" role="img" aria-label="Barcode ${esc(txt)}"><rect width="${x+10}" height="60" fill="#fff"/><g fill="#000">${rects}</g></svg>`;
+}
+/* ---------- QR code (byte mode, ECC M, versions 1-6) ---------- */
+function qrSvg(text,px=104){
+  const data=[...new TextEncoder().encode(text)];
+  const ECW=[0,10,16,26,18,24,16],NB=[0,1,1,1,2,2,4];
+  const raw=v=>{let r=(16*v+128)*v+64;if(v>=2){const n=Math.floor(v/7)+2;r-=(25*n-10)*n-55}return r};
+  let ver=1;for(;ver<=6;ver++){if(Math.floor(raw(ver)/8)-ECW[ver]*NB[ver]>=data.length+2)break}
+  if(ver>6)return'<span class="mute sm">QR too long</span>';
+  const cap=Math.floor(raw(ver)/8)-ECW[ver]*NB[ver];
+  const bits=[];const put=(v,n)=>{for(let i=n-1;i>=0;i--)bits.push(v>>>i&1)};
+  put(4,4);put(data.length,8);data.forEach(b=>put(b,8));put(0,Math.min(4,cap*8-bits.length));while(bits.length%8)bits.push(0);
+  const cw=[];for(let i=0;i<bits.length;i+=8)cw.push(parseInt(bits.slice(i,i+8).join(''),2));
+  for(let p=0xEC;cw.length<cap;p^=0xEC^0x11)cw.push(p);
+  const mul=(x,y)=>{let z=0;for(let i=7;i>=0;i--){z=(z<<1)^((z>>>7)*0x11D);z^=((y>>>i)&1)*x}return z};
+  const deg=ECW[ver];const div=new Array(deg).fill(0);div[deg-1]=1;let root=1;
+  for(let i=0;i<deg;i++){for(let j=0;j<deg;j++){div[j]=mul(div[j],root);if(j+1<deg)div[j]^=div[j+1]}root=mul(root,2)}
+  const rem=d=>{const r=new Array(deg).fill(0);for(const b of d){const f=b^r.shift();r.push(0);div.forEach((c,i)=>r[i]^=mul(c,f))}return r};
+  const nb=NB[ver],rawCw=Math.floor(raw(ver)/8),nShort=nb-rawCw%nb,shortLen=Math.floor(rawCw/nb);const blocks=[];
+  for(let i=0,k=0;i<nb;i++){const dat=cw.slice(k,k+shortLen-deg+(i<nShort?0:1));k+=dat.length;const e=rem(dat);if(i<nShort)dat.push(0);blocks.push(dat.concat(e))}
+  const all=[];for(let i=0;i<blocks[0].length;i++)blocks.forEach((b,j)=>{if(i!==shortLen-deg||j>=nShort)all.push(b[i])});
+  const size=ver*4+17,M=[...Array(size)].map(()=>Array(size).fill(false)),F=[...Array(size)].map(()=>Array(size).fill(false));
+  const set=(x,y,v)=>{M[y][x]=v;F[y][x]=true};
+  for(let i=0;i<size;i++){set(6,i,i%2===0);set(i,6,i%2===0)}
+  const finder=(cx,cy)=>{for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){const d=Math.max(Math.abs(dx),Math.abs(dy)),x=cx+dx,y=cy+dy;if(x>=0&&x<size&&y>=0&&y<size)set(x,y,d!==2&&d!==4)}};
+  finder(3,3);finder(size-4,3);finder(3,size-4);
+  if(ver>1){const pos=[6,ver*4+10];const last=1;for(let i=0;i<2;i++)for(let j=0;j<2;j++){if((i===0&&j===0)||(i===0&&j===last)||(i===last&&j===0))continue;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)set(pos[i]+dx,pos[j]+dy,Math.max(Math.abs(dx),Math.abs(dy))!==1)}}
+  const fmt=v=>{const d=(0<<3)|0;let r=d;for(let i=0;i<10;i++)r=(r<<1)^((r>>>9)*0x537);const b=(d<<10|r)^0x5412;const bit=i=>(b>>>i&1)===1;
+    for(let i=0;i<=5;i++)set(8,i,bit(i));set(8,7,bit(6));set(8,8,bit(7));set(7,8,bit(8));for(let i=9;i<15;i++)set(14-i,8,bit(i));
+    for(let i=0;i<8;i++)set(size-1-i,8,bit(i));for(let i=8;i<15;i++)set(8,size-15+i,bit(i));set(8,size-8,true)};
+  fmt();
+  let i=0;for(let right=size-1;right>=1;right-=2){if(right===6)right=5;for(let vert=0;vert<size;vert++)for(let j=0;j<2;j++){const x=right-j,up=((right+1)&2)===0,y=up?size-1-vert:vert;if(!F[y][x]&&i<all.length*8){M[y][x]=((all[i>>>3]>>>(7-(i&7)))&1)===1;i++}}}
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++)if(!F[y][x]&&(x+y)%2===0)M[y][x]=!M[y][x];
+  let path='';for(let y=0;y<size;y++)for(let x=0;x<size;x++)if(M[y][x])path+=`M${x+4} ${y+4}h1v1h-1z`;
+  const n=size+8;return `<span class="qr"><svg width="${px}" height="${px}" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" role="img" aria-label="QR code ${esc(text)}"><rect width="${n}" height="${n}" fill="#fff"/><path d="${path}" fill="#000"/></svg></span>`;
+}
+
+/* ---------- reference data ---------- */
+const MAILROOMS=[
+ {id:'MR1',name:'Central Mailroom',bldg:'Administration Building A',cap:120},
+ {id:'MR2',name:'Engineering Mailroom',bldg:'College of Engineering',cap:80},
+ {id:'MR3',name:'Health Sciences Mailroom',bldg:'College of Medicine',cap:70},
+ {id:'MR4',name:'Library Mailroom',bldg:'Main Library',cap:50},
+ {id:'MR5',name:'Housing North',bldg:'Residence Hall North',cap:90},
+ {id:'MR6',name:'Housing South',bldg:'Residence Hall South',cap:90},
+ {id:'MR7',name:'Research Complex',bldg:'Research Complex',cap:60},
+ {id:'MR8',name:'Business School',bldg:'College of Business',cap:50},
+ {id:'MR9',name:'Facilities & Stores',bldg:'Logistics Yard',cap:100}];
+const CARRIERS=['DHL Express','Aramex','FedEx','Qatar Post','UPS'];
+const trkFor=c=>c==='DHL Express'?digits(10):c==='FedEx'?digits(12):c==='Aramex'?digits(11):c==='Qatar Post'?'CP'+digits(9)+'QA':'1Z'+Array.from({length:16},()=>pick('0123456789ABCDEFGHJKLMNPRSTVWXY'.split(''))).join('');
+const PEOPLE=[
+ ['Aisha Al-Mansoori','admin','Mail Services','MR1','Mail Services Manager','Admin A-101'],
+ ['Rahul Menon','mailroom','Mail Services','MR1','Mailroom Supervisor','Admin A-G04',['MR1','MR9']],
+ ['Mariam Al-Sulaiti','mailroom','Mail Services','MR2','Mailroom Officer','Eng B-G10'],
+ ['Joseph Mathew','mailroom','Mail Services','MR3','Mailroom Officer','Med G-02'],
+ ['Noura Al-Marri','mailroom','Mail Services','MR4','Mailroom Officer','Lib G-05'],
+ ['Kevin Fernandes','mailroom','Mail Services','MR5','Mailroom Officer','RHN G-01',['MR5','MR6']],
+ ['Arjun Pillai','mailroom','Mail Services','MR7','Mailroom Officer','RC G-12'],
+ ['Layla Nasser','mailroom','Mail Services','MR8','Mailroom Officer','Bus G-03'],
+ ['Omar Haddad','driver','Transport','MR1','Campus Driver','Fleet Van 3'],
+ ['Imran Qureshi','driver','Transport','MR1','Campus Driver','Fleet Van 5'],
+ ['Bilal Ahmed','driver','Transport','MR9','Campus Driver','Fleet Van 7'],
+ ['Santosh Rai','driver','Transport','MR9','Courier (bike)','Bike 2'],
+ ['Dr. Fatima Al-Kuwari','recipient','College of Engineering','MR2','Associate Professor','Eng C-214'],
+ ['Prof. Ahmed Darwish','recipient','College of Engineering','MR2','Professor','Eng C-301'],
+ ['Sara Ibrahim','recipient','College of Engineering','MR2','Lab Manager','Eng Lab 2'],
+ ['Dr. Khalid Al-Naimi','recipient','College of Medicine','MR3','Assistant Professor','Med B-118'],
+ ['Reem Haddad','recipient','College of Medicine','MR3','Research Assistant','Med Lab 4'],
+ ['Dr. Priya Nair','recipient','Health Sciences','MR3','Lecturer','Med A-220'],
+ ['Hamad Al-Kaabi','recipient','Library Services','MR4','Acquisitions Officer','Lib 1-14'],
+ ['Elena Petrova','recipient','Library Services','MR4','Archivist','Lib B-02'],
+ ['Yousef Al-Emadi','recipient','Student (Engineering)','MR5','Student','RHN 2-118'],
+ ['Abdullah Saeed','recipient','Student (Business)','MR5','Student','RHN 3-204'],
+ ['Lina Mansour','recipient','Student (Medicine)','MR6','Student','RHS 1-009'],
+ ['Maha Al-Hajri','recipient','Student (Arts)','MR6','Student','RHS 4-311'],
+ ['Dr. Tom Whitaker','recipient','Research Office','MR7','Research Fellow','RC 2-07'],
+ ['Nadia Farouk','recipient','Research Office','MR7','Grants Officer','RC 1-15'],
+ ['Dr. Samir Khoury','recipient','College of Business','MR8','Associate Dean','Bus 3-01'],
+ ['Jana Al-Sada','recipient','College of Business','MR8','Programme Coordinator','Bus 2-12'],
+ ['Faisal Al-Thani','recipient','Procurement','MR1','Procurement Officer','Admin A-210'],
+ ['Huda Al-Jaber','recipient','Human Resources','MR1','HR Specialist','Admin A-305'],
+ ['Michael Grant','recipient','IT Services','MR9','Infrastructure Lead','Facilities F-11'],
+ ['Ali Rahman','recipient','Facilities','MR9','Stores Supervisor','Stores Bay 2'],
+ ['Dr. Leila Haddadin','recipient','Registrar','MR1','Registrar','Admin A-401']];
+const ENTRA_NEW=[['Dr. Waleed Al-Khater','recipient','College of Engineering','MR2','Assistant Professor','Eng C-118'],['Amal Al-Obaidli','recipient','Student Affairs','MR1','Coordinator','Admin A-120'],['Rania Youssef','recipient','Student (Pharmacy)','MR6','Student','RHS 2-207'],['George Thomas','recipient','IT Services','MR9','Network Engineer','Facilities F-14'],['Hessa Al-Mohannadi','mailroom','Mail Services','MR6','Mailroom Officer','RHS G-02'],['Vikram Shetty','driver','Transport','MR1','Campus Driver','Fleet Van 8']];
+const EXTERNAL=[['Ministry of Education and Higher Education','Al Dafna, Doha, Qatar'],['Hamad Medical Corporation – Research','Doha, Qatar'],['Qatar National Library','Education City, Al Rayyan, Qatar'],['University of Edinburgh – Admissions','Edinburgh EH8 9YL, United Kingdom'],['Springer Nature – Editorial','Heidelberg, Germany'],['Embassy of Japan','West Bay, Doha, Qatar']];
+const SENDERS=['Amazon.ae Fulfilment','Springer Nature GmbH, Heidelberg','Elsevier B.V., Amsterdam','Fisher Scientific, Loughborough','Dell Technologies, Dubai','Sigma-Aldrich Chemie, Steinheim','Jarir Bookstore, Doha','Thermo Fisher, Dubai','Noon.com, Dubai','IEEE Publications, Piscataway NJ'];
+const EVENTS={parcel_received:'Parcel received at mailroom',ready_for_collection:'Ready for collection',out_for_delivery:'Out for delivery',delivered:'Delivered or collected',request_submitted:'New request submitted',request_update:'Request approved, rejected or rescheduled',task_assigned:'Driver task assigned',driver_custom:'Custom driver message',exception:'Exception or failed delivery',reminder:'Uncollected parcel reminder',handed_to_carrier:'Outbound handed to carrier'};
+const CHANNELS={email:'Email',sms:'SMS',teams:'Teams',push:'Mobile push'};
+const ROLES={admin:'Administrator',mailroom:'Mailroom staff',driver:'Driver',recipient:'Recipient / requestor'};
+const STC={'Registered':'','Ready for collection':'amber','Awaiting pickup':'amber','Assigned':'blue','Picked up':'blue','In transit':'blue','Out for delivery':'blue','At mailroom':'mar','Delivered':'green','Collected':'green','Handed to carrier':'green','Exception':'red','Returned to sender':'red'};
+const DONE=['Delivered','Collected','Handed to carrier','Returned to sender'];
+const RQC={'Submitted':'amber','Under review':'amber','Approved':'blue','Assigned':'blue','In progress':'blue','Completed':'green','Closed':'','Rejected':'red','Cancelled':''};
+const RQSTEPS=['Submitted','Under review','Approved','Assigned','In progress','Completed','Closed'];
+const badge=(s,map=STC)=>`<span class="b ${map[s]||''}">${esc(s)}</span>`;
+
+/* ---------- state ---------- */
+let S,view='',live=null,modalCtx={};
+const mkUser=(p,i,src)=>{const [name,role,dept,mr,title,office,scope]=p;const clean=name.replace(/^(Dr\.|Prof\.)\s*/,'');
+  return {id:'U'+(100+i),name,role,dept,mr,title,office,scope:scope||(role==='mailroom'?[mr]:role==='admin'?MAILROOMS.map(m=>m.id):[]),email:clean.toLowerCase().replace(/[^a-z ]/g,'').trim().replace(/\s+/g,'.')+'@',phone:'+974 '+rint(3,7)+digits(3)+' '+digits(4),active:true,src:src||'Entra ID',synced:Date.now()}};
+function seed(){
+  R=rng(20261208);const now=Date.now();
+  const st={v:1,users:PEOPLE.map((p,i)=>mkUser(p,i)),parcels:[],requests:[],tasks:[],audit:[],notes:[],seq:{p:260101,r:5001,t:7001,a:1,n:1},me:null,
+    settings:{domain:'uni.edu.qa',sender:'mailroom',matrix:{},reminderH:48,hosting:'EU – Frankfurt (Germany), simulated',printer:'Zebra ZD421 (Central) · Zebra ZT411 (Stores)',scanner:'Zebra DS2208 / TC22 handheld (keyboard wedge)',sso:true,smsSender:'UNI-MAIL'},
+    entra:{last:now-3*H,total:1318,log:['Initial import: 1,318 users from tenant uni.edu.qa (sample of 33 shown in demo)']}};
+  for(const e in EVENTS)st.settings.matrix[e]={email:true,sms:['out_for_delivery','task_assigned','driver_custom','exception'].includes(e),teams:['request_submitted','request_update','exception'].includes(e),push:['ready_for_collection','out_for_delivery','task_assigned','driver_custom'].includes(e)};
+  S=st;
+  const U=r=>S.users.filter(u=>u.role===r),recips=U('recipient'),drivers=U('driver');
+  const clerk=mr=>(S.users.find(u=>u.role==='mailroom'&&u.scope.includes(mr))||S.users[0]).id;
+  for(let k=0;k<168;k++){
+    const off=Math.floor(Math.pow(R(),1.6)*30);let t0=dayStart(now)-off*D+(7.5+R()*8)*H;if(t0>now-20*60000)t0=now-rint(25,240)*60000;
+    const typ=R()<.72?'Inbound':R()<.6?'Internal':'Outbound';
+    if(typ==='Inbound'){
+      const r=pick(recips),c=pick(CARRIERS),p=newParcel({type:'Inbound',carrier:c,trk:trkFor(c),to:r.id,from:pick(SENDERS),mr:r.mr,created:t0,weight:(R()*6+.2).toFixed(1)});
+      const ck=clerk(r.mr);ev(p,t0,'Received at mailroom (OCR capture)','Registered',ck,'Carrier → '+uname(ck),'Label scanned; fields auto-filled by OCR');
+      const t1=t0+rint(3,25)*60000;p.shelf=shelfFor(r.mr);ev(p,t1,'Label printed and shelved','Ready for collection',ck,null,'Shelf '+p.shelf);
+      const age=now-t1;
+      if(off===0&&R()<.55||(off>0&&off<4&&R()<.18)){/* still open */
+        if(R()<.35){const d=pick(drivers);const t2=Math.min(now-5*60000,t1+rint(20,90)*60000);mkTask(p,d.id,'Delivery',MAILROOMS.find(m=>m.id===r.mr).name,r.office,t2,'Assigned');ev(p,t2,'Assigned to driver','Assigned',ck,null,'Driver '+d.name);
+          if(R()<.5){const t3=Math.min(now-2*60000,t2+rint(10,40)*60000);ev(p,t3,'Picked up by driver','Out for delivery',d.id,uname(ck)+' → '+d.name,'Barcode verified');curTask(p).status='Picked up';p.custody=d.id}}
+      }else if(off>=3&&R()<.05){ev(p,t1+rint(60,300)*60000,'Exception: label damaged / recipient unknown','Exception',ck,null,'Held for verification')}
+      else if(R()<.68){const t2=Math.min(now-60000,t1+rint(40,60*46)*60000);if(t2-t1>2*D&&off>2)ev(p,t1+2*D,'Collection reminder sent','Ready for collection','System',null,'48 h reminder');
+        p.pod={kind:'Collection',name:r.name.replace(/^(Dr\.|Prof\.)\s*/,''),ts:t2,sig:'seed',by:ck,idcheck:'University ID card'};ev(p,t2,'Collected at counter (proof of collection)','Collected',ck,uname(ck)+' → '+r.name,'Pickup code '+p.code+' verified; signature captured');p.custody=r.id}
+      else{const d=pick(drivers);const t2=t1+rint(15,120)*60000,t3=t2+rint(10,50)*60000,t4=t3+rint(8,70)*60000;const tk=mkTask(p,d.id,'Delivery',MAILROOMS.find(m=>m.id===r.mr).name,r.office,t2,'Done');
+        ev(p,t2,'Assigned to driver','Assigned',ck,null,'Driver '+d.name);ev(p,t3,'Picked up by driver','Out for delivery',d.id,uname(ck)+' → '+d.name,'Barcode verified');
+        if(t4<now){p.pod={kind:'Delivery',name:r.name.replace(/^(Dr\.|Prof\.)\s*/,''),ts:t4,sig:'seed',by:d.id,photo:null};ev(p,t4,'Delivered (electronic POD)','Delivered',d.id,d.name+' → '+r.name,'Signed by recipient at '+r.office);tk.done=t4;p.custody=r.id}else{tk.status='Picked up';p.custody=d.id}}
+    }else{
+      const req=pick(recips);const isOut=typ==='Outbound';const to=isOut?null:pick(recips.filter(x=>x.id!==req.id));const ext=isOut?pick(EXTERNAL):null;
+      const rq=newRequest({type:isOut?'Outbound shipment':'Internal transfer',by:req.id,created:t0,pref:t0+rint(2,20)*H,mr:req.mr,from:req.office,to:isOut?ext[0]+', '+ext[1]:to.name+' · '+to.office,toUser:to?to.id:null,desc:pick(['Signed contracts (A4 envelope)','Lab samples – non-hazardous, sealed','Exam scripts box','Library inter-loan books (3)','Laptop for repair','Thesis copies (bound)','Equipment manual and spare parts']),priority:R()<.2?'Urgent':'Normal'});
+      const ck=clerk(req.mr);const p=newParcel({type:typ,carrier:isOut?pick(CARRIERS):'Internal',trk:'',to:to?to.id:null,ext:ext,from:req.name,mr:req.mr,created:t0,weight:(R()*4+.2).toFixed(1),req:rq.id});rq.parcel=p.id;p.desc=rq.desc;
+      rqh(rq,t0,'Submitted',req.id,'Request submitted via portal');
+      const t1=t0+rint(10,90)*60000;rqh(rq,t1,'Under review',ck,'');const t2=t1+rint(5,40)*60000;rqh(rq,t2,'Approved',ck,'Approved – label generated');
+      ev(p,t2,'Request approved; label generated','Awaiting pickup',ck,null,'Request '+rq.id);p.custody=req.id;
+      const fresh=off===0&&R()<.6;
+      if(fresh&&R()<.4){continue}
+      const d=pick(drivers);const t3=t2+rint(10,60)*60000;const tk=mkTask(p,d.id,isOut?'Pickup':'Transfer',req.office,isOut?MAILROOMS.find(m=>m.id===req.mr).name:to.office,t3,'Assigned');rq.driver=d.id;
+      rqh(rq,t3,'Assigned',ck,'Driver '+d.name);ev(p,t3,'Assigned to driver','Assigned',ck,null,'Driver '+d.name);
+      if(fresh&&t3>now-3*H){continue}
+      const t4=t3+rint(10,50)*60000;ev(p,t4,'Picked up from requester','Picked up',d.id,req.name+' → '+d.name,'Custody transfer signed');tk.status='Picked up';p.custody=d.id;rqh(rq,t4,'In progress',d.id,'');
+      const t5=t4+rint(10,60)*60000;
+      if(isOut){ev(p,t5,'Received at mailroom for dispatch','At mailroom',d.id,d.name+' → '+uname(ck),'');tk.status='Done';tk.done=t5;p.custody=ck;
+        if(off>0||R()<.5){const t6=t5+rint(30,240)*60000;p.trk=trkFor(p.carrier);ev(p,t6,'Handed to carrier '+p.carrier,'Handed to carrier',ck,uname(ck)+' → '+p.carrier,'Carrier waybill '+p.trk);p.custody=p.carrier;rqh(rq,t6,'Completed',ck,'Carrier waybill '+p.trk);if(off>1)rqh(rq,t6+rint(1,20)*H,'Closed',ck,'')}}
+      else{ev(p,t5,'In transit between buildings','In transit',d.id,null,'');p.pod={kind:'Delivery',name:to.name.replace(/^(Dr\.|Prof\.)\s*/,''),ts:t5+rint(5,25)*60000,sig:'seed',by:d.id};ev(p,p.pod.ts,'Delivered (electronic POD)','Delivered',d.id,d.name+' → '+to.name,'Signed at '+to.office);tk.status='Done';tk.done=p.pod.ts;p.custody=to.id;rqh(rq,p.pod.ts,'Completed',d.id,'');if(off>1)rqh(rq,p.pod.ts+rint(1,20)*H,'Closed',ck,'')}
+    }
+  }
+  /* open requests awaiting action */
+  const open=[['Outbound shipment','Submitted',30],['Internal transfer','Submitted',75],['Desk delivery','Under review',50],['Outbound shipment','Under review',140],['Internal transfer','Submitted',12]];
+  open.forEach(([type,stt,mins],i)=>{const req=recips[(i*5+2)%recips.length];const t=now-mins*60000;let to,toUser=null,parcel=null;
+    if(type==='Desk delivery'){const p=S.parcels.find(x=>x.to===req.id&&x.status==='Ready for collection')||S.parcels.find(x=>x.status==='Ready for collection');parcel=p?p.id:null;to=req.name+' · '+req.office;if(p){const ow=uid(p.to);to=ow.name+' · '+ow.office}}
+    else if(type==='Internal transfer'){const o=recips[(i*7+3)%recips.length];to=o.name+' · '+o.office;toUser=o.id}else{const e=EXTERNAL[i%EXTERNAL.length];to=e[0]+', '+e[1]}
+    const rq=newRequest({type,by:req.id,created:t,pref:now+rint(2,26)*H,mr:req.mr,from:req.office,to,toUser,parcel,desc:type==='Desk delivery'?'Please deliver to my office':pick(['Signed MoU – 2 originals','Conference poster tube','Return of borrowed equipment','Visa documents']),priority:i===3?'Urgent':'Normal'});
+    rqh(rq,t,'Submitted',req.id,'Request submitted via portal');if(stt==='Under review')rqh(rq,t+8*60000,'Under review',clerk(req.mr),'')});
+  /* keep every seeded timeline in the past */
+  for(const p of S.parcels){const evs=S.audit.filter(a=>a.pid===p.id);const mx=Math.max(...evs.map(a=>a.ts));if(mx<=now-60000)continue;const sh=mx-now+rint(5,90)*60000;
+    evs.forEach(a=>a.ts-=sh);p.created-=sh;p.updated-=sh;if(p.pod)p.pod.ts-=sh;S.tasks.filter(t=>t.parcel===p.id).forEach(t=>{t.created-=sh;t.due-=sh;if(t.done)t.done-=sh});
+    const rq=S.requests.find(r=>r.id===p.req);if(rq){rq.created-=sh;rq.pref-=sh;rq.hist.forEach(h=>h.ts-=sh)}}
+  /* make sure the demo personas have work waiting */
+  const fat=uid('U112');for(let k=0;k<2;k++){const c=CARRIERS[k+1],t=now-(k?95:40)*60000,ck=clerk(fat.mr);const p=newParcel({type:'Inbound',carrier:c,trk:trkFor(c),to:fat.id,from:SENDERS[k*3+1],mr:fat.mr,created:t,weight:'1.'+k});ev(p,t,'Received at mailroom (OCR capture)','Registered',ck,'Carrier → '+uname(ck),'Label scanned; fields auto-filled by OCR');p.shelf=shelfFor(fat.mr);ev(p,t+6*60000,'Label printed and shelved','Ready for collection',ck,null,'Shelf '+p.shelf)}
+  drivers.forEach((d,i)=>{let n=S.tasks.filter(t=>t.driver===d.id&&!['Done','Failed'].includes(t.status)).length;
+    for(const p of S.parcels.filter(p=>p.status==='Ready for collection'&&p.to!=='U112'&&now-p.created<3*D)){if(n>=2)break;if(S.tasks.some(t=>t.parcel===p.id))continue;const t=now-rint(10,70)*60000;const ck=clerk(p.mr);mkTask(p,d.id,'Delivery',mrName(p.mr),uid(p.to).office,t,'Assigned');ev(p,t,'Assigned to driver','Assigned',ck,null,'Driver '+d.name);n++}});
+  S.audit.sort((a,b)=>a.ts-b.ts);
+  /* notifications log from audit */
+  for(const a of S.audit.slice(-140)){const p=pid(a.pid);if(!p)continue;const map={'Ready for collection':'ready_for_collection','Out for delivery':'out_for_delivery','Delivered':'delivered','Collected':'delivered','Handed to carrier':'handed_to_carrier','Exception':'exception','Assigned':'task_assigned'};const e=map[a.status];if(!e)continue;
+    const who=e==='task_assigned'?(curTask(p)||{}).driver:(p.to||S.requests.find(r=>r.id===p.req)?.by);if(who)notify(e,[who],subjFor(e,p),bodyFor(e,p),a.ts,true)}
+  S.notes.sort((a,b)=>b.ts-a.ts);
+  R=rng(now%100000);return S;
+}
+const uid=id=>S.users.find(u=>u.id===id);
+const uname=id=>uid(id)?.name||id||'—';
+const pid=id=>S.parcels.find(p=>p.id===id);
+const curTask=p=>S.tasks.filter(t=>t.parcel===p.id).slice(-1)[0];
+const mrName=id=>MAILROOMS.find(m=>m.id===id)?.name||id;
+const shelfFor=mr=>mr.replace('MR','')+String.fromCharCode(65+rint(0,5))+'-'+pad(rint(1,24));
+function newParcel(o){const p={id:'PT'+(S.seq.p++),code:digits(6),status:'Registered',custody:null,shelf:'',updated:o.created,weight:'1.0',pieces:1,desc:'',pod:null,...o};S.parcels.push(p);return p}
+function newRequest(o){const r={id:'RQ-'+(S.seq.r++),status:'Submitted',hist:[],driver:null,parcel:null,...o};S.requests.push(r);return r}
+function rqh(r,ts,status,by,note){r.status=status;r.hist.push({ts,status,by,note});r.updated=ts}
+function mkTask(p,driver,kind,from,to,ts,status){const t={id:'TK-'+(S.seq.t++),parcel:p.id,driver,kind,from,to,created:ts,due:ts+(kind==='Pickup'?90:60)*60000,status,done:null,note:''};S.tasks.push(t);return t}
+function ev(p,ts,act,status,by,custody,note,extra){S.audit.push({id:S.seq.a++,ts,pid:p.id,act,status,by,custody:custody||'',loc:p.shelf?mrName(p.mr)+' · '+p.shelf:mrName(p.mr),note:note||'',...(extra||{})});p.status=status;p.updated=ts;if(custody){const to=custody.split(' → ')[1];const u=S.users.find(x=>x.name===to);p.custody=u?u.id:to}}
+const subjFor=(e,p)=>({ready_for_collection:`Your parcel ${p.id} is ready for collection`,out_for_delivery:`Parcel ${p.id} is out for delivery`,delivered:`Parcel ${p.id} has been ${p.status==='Collected'?'collected':'delivered'}`,handed_to_carrier:`Outbound ${p.id} handed to ${p.carrier}`,exception:`Action needed: parcel ${p.id}`,task_assigned:`New task: ${p.id}`,parcel_received:`Parcel ${p.id} received`,reminder:`Reminder: parcel ${p.id} awaiting collection`}[e]||EVENTS[e]);
+const bodyFor=(e,p)=>e==='ready_for_collection'?`${p.carrier} ${p.trk||''} from ${p.from}. Collect at ${mrName(p.mr)}, shelf ${p.shelf}. Show pickup code ${p.code} or the QR in the app.`:e==='out_for_delivery'?`Your parcel from ${p.from} is on its way to your office.`:e==='task_assigned'?`${p.type} ${p.id} – see Driver app for route and due time.`:e==='handed_to_carrier'?`Waybill ${p.trk}. Track with ${p.carrier}.`:e==='reminder'?`Your parcel has been waiting more than ${S.settings.reminderH} hours at ${mrName(p.mr)}.`:`Status: ${p.status}.`;
+function notify(evt,to,subj,body,ts,quiet){const m=S.settings.matrix[evt]||{email:true};ts=ts||Date.now();
+  for(const u of [...new Set(to)].filter(Boolean))for(const ch in CHANNELS)if(m[ch]){const usr=uid(u);S.notes.unshift({id:S.seq.n++,ts,evt,ch,to:u,addr:ch==='email'?(usr?usr.email+S.settings.domain:u):ch==='sms'?usr?.phone:ch==='teams'?usr?.name:'App · '+(usr?.name||u),subj,body,read:!!quiet})}
+  if(S.notes.length>900)S.notes.length=900}
+function load(){try{const x=JSON.parse(localStorage.getItem(KEY)||'null');if(x&&x.v===1){S=x;return}}catch(e){}seed()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Browser storage is full or blocked – changes kept for this session only')}}
+const me=()=>uid(S.me);
+const scopeP=u=>u.role==='admin'?S.parcels:u.role==='mailroom'?S.parcels.filter(p=>u.scope.includes(p.mr)):u.role==='driver'?S.parcels.filter(p=>S.tasks.some(t=>t.parcel===p.id&&t.driver===u.id)):S.parcels.filter(p=>p.to===u.id||S.requests.some(r=>r.id===p.req&&r.by===u.id));
+const scopeR=u=>u.role==='admin'?S.requests:u.role==='mailroom'?S.requests.filter(r=>u.scope.includes(r.mr)):u.role==='driver'?S.requests.filter(r=>r.driver===u.id):S.requests.filter(r=>r.by===u.id);
+const staffOf=mr=>S.users.filter(u=>(u.role==='mailroom'&&u.scope.includes(mr))||u.role==='admin').map(u=>u.id);
+function toast(msg){const box=$('#toast');const t=document.createElement('div');t.textContent=msg;t.setAttribute('role','status');box.appendChild(t);while(box.children.length>2)box.firstChild.remove();setTimeout(()=>t.remove(),3200)}
+
+/* ---------- views ---------- */
+const VIEWS=[['dashboard','Dashboard',['admin','mailroom']],['my','My parcels',['recipient']],['intake','Intake · OCR',['admin','mailroom']],['parcels','Parcels',['admin','mailroom']],['requests','Requests',['admin','mailroom','recipient']],['dispatch','Dispatch',['admin','mailroom']],['driver','Driver app',['admin','driver']],['scan','Scan & track',['admin','mailroom','driver','recipient']],['audit','Audit trail',['admin','mailroom']],['notifications','Notifications',['admin','mailroom','driver','recipient']],['reports','Reports',['admin','mailroom']],['admin','Administration',['admin']]];
+const V={};
+function render(){
+  const u=me();if(!u){renderLogin();return}
+  const allowed=VIEWS.filter(v=>v[2].includes(u.role));
+  let h=location.hash.slice(1);if(!allowed.some(v=>v[0]===h))h=allowed[0][0];view=h;
+  const unread=S.notes.filter(n=>n.to===u.id&&!n.read&&n.ch!=='sms').length;
+  const openRq=scopeR(u).filter(r=>['Submitted','Under review'].includes(r.status)).length;
+  const myTasks=S.tasks.filter(t=>t.driver===u.id&&!['Done','Failed'].includes(t.status)).length;
+  const cnt={requests:u.role==='recipient'?0:openRq,notifications:unread,driver:u.role==='driver'?myTasks:0};
+  $('#app').innerHTML=`<div class="app"><nav class="rail" aria-label="Views"><div class="brand">${railIcon()}<b>Parcel Tracker<small>University Mail Services</small></b></div>
+  ${allowed.map(v=>`<a href="#${v[0]}" class="${v[0]===view?'on':''}">${v[1]}${cnt[v[0]]?`<span class="cnt">${cnt[v[0]]}</span>`:''}</a>`).join('')}
+  <div class="foot">Hosted: ${esc(S.settings.hosting)}<br>Demo build · data stays in this browser</div></nav>
+  <div><div class="top"><button class="live ${live?'on':''}" data-a="live" title="Simulate real-time events"><i></i>${live?'Live updates on':'Live updates off'}</button>
+   <span class="mute sm">${u.role==='admin'?'All 9 mailrooms':u.role==='mailroom'?'Scope: '+u.scope.map(mrName).join(', '):esc(u.dept)}</span>
+   <div class="who"><span class="nm" style="text-align:right;line-height:1.2"><b>${esc(u.name)}</b><br><span class="mute sm">${ROLES[u.role]}</span></span><span class="av">${initials(u.name)}</span><button class="btn s" data-a="logout">Switch user</button></div></div>
+  <main id="main">${V[view](u)}</main></div></div>`;
+  after();
+}
+function railIcon(){return `<svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="3" y="9" width="28" height="20" rx="3" fill="#fff"/><path d="M3 13l14 7 14-7" stroke="#8a1538" stroke-width="2.4" fill="none"/><rect x="13" y="4" width="8" height="8" rx="1.5" fill="#f4d7e0"/></svg>`}
+let afterFns=[];function after(){const f=afterFns;afterFns=[];f.forEach(fn=>fn())}
+
+function renderLogin(){
+  const personas=['U100','U101','U108','U112'].map(uid).filter(Boolean);
+  $('#app').innerHTML=`<div class="login"><div class="l"><div class="brand" style="padding:0">${railIcon()}<b style="font-size:18px">Parcel Tracker<small>University Mail Services</small></b></div>
+   <h1>Every parcel on campus, from the loading bay to a signature.</h1>
+   <p>Inbound mail, building-to-building transfers and outbound shipments across 9 mailrooms, with a full chain-of-custody audit trail.</p>
+   <div class="pig" aria-hidden="true">${Array.from({length:27},(_,i)=>`<i class="${[1,4,5,9,12,13,17,20,24,25].includes(i)?'f':''}"></i>`).join('')}</div></div>
+  <div class="r"><h2>Sign in</h2><p class="mute" style="margin:0">Single sign-on through Microsoft Entra ID. Pick an account to continue.</p>
+   ${personas.map(u=>`<button class="acct" data-a="login" data-id="${u.id}"><span class="av">${initials(u.name)}</span><div><b>${esc(u.name)}</b><small>${esc(u.email+S.settings.domain)} · ${ROLES[u.role]}</small></div></button>`).join('')}
+   <details><summary class="sm" style="cursor:pointer;padding:8px 0">Use another directory account (${S.users.filter(u=>u.active).length} synced in this demo)</summary>
+    <label>Account<select id="otherU">${S.users.filter(u=>u.active).map(u=>`<option value="${u.id}">${esc(u.name)} – ${ROLES[u.role]}</option>`).join('')}</select></label><button class="btn p" style="margin-top:8px" data-a="loginOther">Continue with SSO</button></details>
+   <p class="note">Simulated Entra ID SSO for demonstration: no password is asked for or sent anywhere. In production this redirects to login.microsoftonline.com using OpenID Connect.</p></div></div>`;
+}
+
+/* Dashboard */
+V.dashboard=u=>{
+  const P=scopeP(u),now=Date.now(),t0=dayStart(now);
+  const recToday=P.filter(p=>p.created>=t0&&p.type==='Inbound').length;
+  const store=P.filter(p=>p.status==='Ready for collection');
+  const ofd=P.filter(p=>['Out for delivery','Assigned','Picked up','In transit'].includes(p.status)).length;
+  const doneToday=S.audit.filter(a=>a.ts>=t0&&['Delivered','Collected','Handed to carrier'].includes(a.status)&&P.some(p=>p.id===a.pid)).length;
+  const exc=P.filter(p=>p.status==='Exception');
+  const overdue=store.filter(p=>now-p.updated>S.settings.reminderH*H);
+  const rq=scopeR(u).filter(r=>['Submitted','Under review'].includes(r.status));
+  const mrs=MAILROOMS.filter(m=>u.scope.includes(m.id));
+  const feed=S.audit.filter(a=>P.some(p=>p.id===a.pid)).slice(-14).reverse();
+  return `<div class="hd"><div><h1>${recToday} parcels received today${u.role==='mailroom'?' in your mailrooms':''}</h1><p>${store.length} waiting on shelves, ${ofd} moving with drivers, ${doneToday} delivered or collected since midnight.</p></div>
+   <div class="actions" style="margin:0"><a class="btn p" href="#intake">Log a parcel</a><a class="btn" href="#scan">Scan</a></div></div>
+  <div class="kpis"><div class="kpi hot"><span>Awaiting collection</span><b>${store.length}</b><small>${overdue.length} over ${S.settings.reminderH} h</small></div>
+   <div class="kpi"><span>With drivers</span><b>${ofd}</b><small>assigned or in transit</small></div>
+   <div class="kpi"><span>Completed today</span><b>${doneToday}</b><small>delivered, collected, dispatched</small></div>
+   <div class="kpi"><span>Requests to review</span><b>${rq.length}</b><small>submitted or under review</small></div>
+   <div class="kpi"><span>Exceptions</span><b>${exc.length}</b><small>need attention</small></div></div>
+  <div class="grid g64"><div class="card"><h2>Mailroom board</h2><div class="board">${mrs.map(m=>{const inS=P.filter(p=>p.mr===m.id&&p.status==='Ready for collection').length,od=overdue.filter(p=>p.mr===m.id).length,today=P.filter(p=>p.mr===m.id&&p.created>=t0).length;const fill=Math.round(inS/m.cap*30);
+     return `<button class="mr" data-a="mrFilter" data-id="${m.id}"><b>${esc(m.name)}</b><small>${esc(m.bldg)}</small><div class="slots" aria-hidden="true">${Array.from({length:30},(_,i)=>`<i class="${i<od?'o':i<Math.max(fill,inS?1:0)+od?'f':''}"></i>`).join('')}</div><div class="row"><span><b>${inS}</b> on shelf</span><span><b>${today}</b> today</span><span>${od?`<b style="color:var(--amber)">${od}</b> overdue`:'none overdue'}</span></div></button>`}).join('')}</div>
+    <p class="note">Each square is about ${Math.round(MAILROOMS[0].cap/30)} shelf slots. Amber squares are parcels uncollected after ${S.settings.reminderH} h. Select a mailroom to see its parcels.</p></div>
+   <div class="card"><h2>Live activity</h2><ul class="feed">${feed.map(feedItem).join('')||'<li class="empty">No activity yet</li>'}</ul></div></div>
+  <div class="grid g3" style="margin-top:14px">
+   <div class="card"><h3>Needs attention</h3>${exc.length+overdue.length?`<table><tbody>${[...exc,...overdue].slice(0,8).map(p=>`<tr class="click" data-a="parcel" data-id="${p.id}"><td class="mono">${p.id}</td><td>${badge(p.status)}</td><td class="sm mute">${ago(p.updated)}</td></tr>`).join('')}</tbody></table>${overdue.length?`<div class="actions"><button class="btn s" data-a="remind">Send ${overdue.length} reminder${overdue.length>1?'s':''}</button></div>`:''}`:'<p class="empty">All clear</p>'}</div>
+   <div class="card"><h3>Requests waiting</h3>${rq.length?`<table><tbody>${rq.slice(0,6).map(r=>`<tr class="click" data-a="request" data-id="${r.id}"><td class="mono">${r.id}</td><td class="sm">${esc(r.type)}</td><td>${badge(r.status,RQC)}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">No pending requests</p>'}<div class="actions"><a class="btn s" href="#requests">Open requests</a></div></div>
+   <div class="card"><h3>Drivers on shift</h3>${S.users.filter(x=>x.role==='driver'&&x.active).map(d=>{const a=S.tasks.filter(t=>t.driver===d.id&&!['Done','Failed'].includes(t.status)).length;return `<div class="row" style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>${esc(d.name)} <span class="mute sm">${esc(d.office)}</span></span><span class="b ${a?'blue':''}">${a} active</span></div>`}).join('')}<div class="actions"><a class="btn s" href="#dispatch">Dispatch board</a></div></div></div>`;
+};
+const feedItem=a=>`<li><span class="dot ${STC[a.status]||''}"></span><div><a href="#" data-a="parcel" data-id="${a.pid}" class="mono">${a.pid}</a> ${esc(a.act)}<div class="sm mute">${esc(uname(a.by))} · ${esc(a.loc)} · ${ago(a.ts)}</div></div></li>`;
+
+/* My parcels (recipient) */
+V.my=u=>{const P=scopeP(u).filter(p=>p.to===u.id).sort((a,b)=>b.updated-a.updated);const act=P.filter(p=>!DONE.includes(p.status));const mine=scopeR(u).sort((a,b)=>b.created-a.created);
+  return `<div class="hd"><div><h1>${act.length?`${act.length} parcel${act.length>1?'s':''} on the way to you`:'Nothing waiting for you'}</h1><p>Show the QR code or pickup code at the mailroom counter, or ask for desk delivery.</p></div><button class="btn p" data-a="newReq">New request</button></div>
+  <div class="grid g3">${act.map(p=>`<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><div><b class="mono">${p.id}</b><div class="sm mute">${esc(p.carrier)} · from ${esc(p.from)}</div></div>${badge(p.status)}</div>
+    ${p.status==='Ready for collection'?`<div style="display:flex;gap:14px;align-items:center;margin:12px 0">${qrSvg('PICKUP:'+p.id+':'+p.code,96)}<div><span class="sm mute">Pickup code</span><div style="font:700 26px var(--hf);letter-spacing:2px">${p.code}</div><span class="sm">${esc(mrName(p.mr))}, shelf ${esc(p.shelf)}</span></div></div>`:`<p class="sm">${esc(p.status==='Out for delivery'?'A driver is bringing this to '+u.office+'.':'Being processed by '+mrName(p.mr)+'.')}</p>`}
+    <div class="actions">${p.status==='Ready for collection'&&!S.requests.some(r=>r.parcel===p.id&&!['Closed','Rejected','Cancelled','Completed'].includes(r.status))?`<button class="btn s" data-a="deskReq" data-id="${p.id}">Request desk delivery</button>`:''}<button class="btn s" data-a="parcel" data-id="${p.id}">Track</button></div></div>`).join('')||'<div class="card empty">No open parcels. You will be notified by email and push when one arrives.</div>'}</div>
+  <div class="card" style="margin-top:14px"><h2>My requests</h2>${reqTable(mine)}</div>
+  <div class="card" style="margin-top:14px"><h2>History</h2>${parcelTable(P.filter(p=>DONE.includes(p.status)).slice(0,15))}</div>`};
+
+/* Intake / OCR */
+const SAMPLES=[
+ {c:'DHL Express',t:'DHL EXPRESS          WPX\nFROM: Springer Nature GmbH, Heidelberg DE\nSHIP TO: Dr. Fatima Al-Kuwari\nCollege of Engineering, Room C-214\nUniversity Campus, Doha, Qatar\nWAYBILL 48 2917 5530\nWEIGHT 2.4 KG   PIECES 1/1\nREF: PO-88213'},
+ {c:'Aramex',t:'ARAMEX  PRIORITY PARCEL\nSHIPPER: Noon.com, Dubai UAE\nCONSIGNEE: Yousef Al-Emadi\nResidence Hall North 2-118\nDoha, Qatar\nAWB 36581204417\nWEIGHT 0.9 KG  PIECES 1\nCOD: NONE'},
+ {c:'FedEx',t:'FedEx International Priority\nFROM: Sigma-Aldrich Chemie, Steinheim\nTO: Reem Haddad\nCollege of Medicine Lab 4\nDoha Qatar\nTRK# 7712 4590 3318\nWT 5.6 KG  PIECES 2\nDRY ICE: NO'},
+ {c:'Qatar Post',t:'QATAR POST  REGISTERED\nFROM: University of Edinburgh\nDELIVER TO: Hamad Al-Kaabi\nMain Library, Acquisitions 1-14\nCP 318 402 776 QA\nWEIGHT 0.3 KG'}];
+function labelHtml(t,id,small){const lines=t.split('\n');return `<div class="lbl"><div class="top2"><span>${esc(lines[0])}</span><span>${small?'':'1/1'}</span></div>${lines.slice(1).map(l=>/^(SHIP TO|TO|CONSIGNEE|DELIVER TO)/i.test(l)?`<div class="big">${esc(l.replace(/^[^:]+:\s*/,''))}</div>`:`<div>${esc(l)}</div>`).join('')}${code128(id)}</div>`}
+V.intake=u=>{const mrs=MAILROOMS.filter(m=>u.scope.includes(m.id));
+ return `<div class="hd"><div><h1>Log an inbound parcel</h1><p>Scan the carrier label. OCR reads the recipient, tracking number, carrier and barcode, then matches the recipient against the Entra ID directory.</p></div></div>
+ <div class="grid g2"><div class="card"><h2>1 · Capture the label</h2>
+  <div class="grid g2">${SAMPLES.map((s,i)=>`<button class="sample" data-a="ocrSample" data-i="${i}" aria-label="Scan sample ${esc(s.c)} label">${labelHtml(s.t,(parseLabel(s.t).trk||'0000'),true)}</button>`).join('')}</div>
+  <p class="note">Sample labels to try. In production the label is captured with a Zebra handheld camera or a document scanner.</p>
+  <div class="grid g2" style="margin-top:10px"><label>Upload a label photo<input type="file" accept="image/*" id="ocrFile"></label><div id="ocrPrev" class="sm mute" style="align-self:end"></div></div>
+  <label style="margin-top:10px">Or paste label text (parsed live)<textarea id="ocrText" placeholder="SHIP TO: Name&#10;WAYBILL 1234567890"></textarea></label>
+  <div class="actions"><button class="btn" data-a="ocrParse">Extract fields</button></div></div>
+ <form class="card" data-f="intake" id="intakeForm"><h2>2 · Check and save</h2><div id="ocrStatus" class="sm mute" style="margin-bottom:10px">Fields fill in automatically after a scan. Confidence is shown beside each one.</div>
+  <div class="grid g2">
+   <label>Recipient <span id="cf-to"></span><select name="to" required><option value="">Select…</option>${S.users.filter(x=>x.active).map(x=>`<option value="${x.id}">${esc(x.name)} – ${esc(x.dept)}</option>`).join('')}</select></label>
+   <label>Carrier <span id="cf-carrier"></span><select name="carrier">${CARRIERS.map(c=>`<option>${c}</option>`).join('')}<option>Hand delivered</option></select></label>
+   <label>Carrier tracking no. <span id="cf-trk"></span><input name="trk" required autocomplete="off"></label>
+   <label>Sender <span id="cf-from"></span><input name="from"></label>
+   <label>Weight (kg)<input name="weight" inputmode="decimal" value="1.0"></label>
+   <label>Pieces<input name="pieces" type="number" min="1" value="1"></label>
+   <label>Mailroom<select name="mr">${mrs.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select></label>
+   <label>Shelf location<input name="shelf" placeholder="auto"></label>
+   <label>Handling<select name="handling"><option value="collect">Hold for collection</option><option value="desk">Deliver to recipient desk</option></select></label>
+   <label>Flags<select name="flag"><option>None</option><option>Fragile</option><option>Perishable / cold chain</option><option>Confidential</option><option>Oversized</option></select></label></div>
+  <div class="actions"><button class="btn p" type="submit">Save, print label and notify</button><button class="btn" type="reset">Clear</button></div></form></div>`};
+function parseLabel(txt){
+  const lines=String(txt).replace(/\r/g,'').split('\n').map(s=>s.trim()).filter(Boolean);const U=lines.join('\n').toUpperCase();
+  const joined=lines.map(l=>l.replace(/(\d)\s+(?=\d)/g,'$1')).join('\n').toUpperCase();
+  let carrier=CARRIERS.find(c=>U.includes(c.split(' ')[0].toUpperCase()))||'';
+  const pats=[['UPS',/\b1Z[0-9A-Z]{16}\b/],['Qatar Post',/\b[A-Z]{2}\s?\d{9}\s?QA\b/],['FedEx',/\b\d{12}\b/],['Aramex',/\b\d{11}\b/],['DHL Express',/\b\d{10}\b/]];
+  let trk='',tc='';for(const [c,re] of pats){const m=joined.match(re);if(m){trk=m[0].replace(/\s/g,'');tc=c;break}}
+  if(!carrier)carrier=tc;
+  let name='',from='';
+  lines.forEach((l,i)=>{const m=l.match(/^(SHIP TO|DELIVER TO|CONSIGNEE|RECIPIENT|ATTN|TO)\b[:\s]*(.*)$/i);if(m&&!name)name=(m[2]||lines[i+1]||'').trim();const f=l.match(/^(FROM|SHIPPER|SENDER)\b[:\s]*(.*)$/i);if(f&&!from)from=(f[2]||lines[i+1]||'').trim()});
+  const w=U.match(/(\d+(?:\.\d+)?)\s*KG/),pc=U.match(/PIECES?\s*(\d+)/);
+  const match=matchUser(name);
+  return {carrier,trk,name,from,weight:w?w[1]:'',pieces:pc?pc[1]:'1',user:match.user,score:match.score};
+}
+function matchUser(name){const norm=s=>s.toLowerCase().replace(/^(dr|prof|mr|mrs|ms)\.?\s+/,'').replace(/[^a-z\s-]/g,'').split(/[\s-]+/).filter(x=>x.length>1&&x!=='al');
+  const q=norm(name||'');let best=null,score=0;if(!q.length)return{user:null,score:0};
+  for(const u of S.users.filter(x=>x.active)){const t=norm(u.name);const hit=q.filter(x=>t.includes(x)).length;const s=hit/Math.max(q.length,t.length);if(s>score){score=s;best=u}}
+  return score>=.5?{user:best,score}:{user:null,score}}
+function applyOcr(r,src){const f=$('#intakeForm');if(!f)return;
+  const conf=(id,v)=>{const el=$('#cf-'+id);if(el)el.innerHTML=v?`<span class="conf ${v>=.9?'hi':'lo'}">${Math.round(v*100)}%</span>`:''};
+  if(r.user){f.to.value=r.user.id;f.mr.value=[...f.mr.options].some(o=>o.value===r.user.mr)?r.user.mr:f.mr.value}conf('to',r.user?Math.min(.99,.7+r.score*.29):0);
+  if(r.carrier&&[...f.carrier.options].some(o=>o.value===r.carrier))f.carrier.value=r.carrier;conf('carrier',r.carrier?.97:0);
+  f.trk.value=r.trk||'';conf('trk',r.trk?.98:0);f.from.value=r.from||'';conf('from',r.from?.91:0);if(r.weight)f.weight.value=r.weight;f.pieces.value=r.pieces||1;
+  $('#ocrStatus').innerHTML=`<b>${esc(src)}</b>: ${r.user?`recipient matched to <b>${esc(r.user.name)}</b> in the directory`:`recipient “${esc(r.name||'not found')}” not matched – choose manually`}${r.trk?`, ${esc(r.carrier)} tracking ${esc(r.trk)} read from text and barcode`:', no tracking number found'}.`}
+
+/* Parcels list */
+let pf={q:'',st:'',type:'',mr:''};
+V.parcels=u=>{let P=scopeP(u).slice().sort((a,b)=>b.updated-a.updated);
+  if(pf.q){const q=pf.q.toLowerCase();P=P.filter(p=>[p.id,p.trk,uname(p.to),p.from,p.ext?.[0],p.shelf].join(' ').toLowerCase().includes(q))}
+  if(pf.st)P=P.filter(p=>p.status===pf.st);if(pf.type)P=P.filter(p=>p.type===pf.type);if(pf.mr)P=P.filter(p=>p.mr===pf.mr);
+  return `<div class="hd"><div><h1>Parcels</h1><p>${P.length} shown. Select a row for the full chain of custody, label and proof of delivery.</p></div><a class="btn p" href="#intake">Log a parcel</a></div>
+  <div class="tools"><label>Search<input id="pfq" value="${esc(pf.q)}" placeholder="Ref, tracking no., name, shelf"></label>
+   <label>Status<select id="pfst"><option value="">All</option>${Object.keys(STC).map(s=>`<option ${pf.st===s?'selected':''}>${s}</option>`).join('')}</select></label>
+   <label>Flow<select id="pftype"><option value="">All</option>${['Inbound','Internal','Outbound'].map(s=>`<option ${pf.type===s?'selected':''}>${s}</option>`).join('')}</select></label>
+   <label>Mailroom<select id="pfmr"><option value="">All in scope</option>${MAILROOMS.filter(m=>u.scope.includes(m.id)).map(m=>`<option value="${m.id}" ${pf.mr===m.id?'selected':''}>${esc(m.name)}</option>`).join('')}</select></label></div>
+  <div class="card scroll">${parcelTable(P.slice(0,120))}${P.length>120?`<p class="note">Showing the 120 most recent of ${P.length}. Narrow the filters to see others.</p>`:''}</div>`};
+const parcelTable=P=>P.length?`<table class="stack"><thead><tr><th>Ref</th><th>Flow</th><th>Recipient / destination</th><th>Carrier · tracking</th><th>Mailroom</th><th>Status</th><th>Updated</th></tr></thead><tbody>${P.map(p=>`<tr class="click" data-a="parcel" data-id="${p.id}"><td class="mono nw">${p.id}</td><td>${p.type}</td><td>${esc(p.to?uname(p.to):p.ext?p.ext[0]:'—')}</td><td class="sm">${esc(p.carrier)}<br><span class="mono mute">${esc(p.trk||'—')}</span></td><td class="sm">${esc(mrName(p.mr))}${p.shelf?`<br><span class="mute">${esc(p.shelf)}</span>`:''}</td><td>${badge(p.status)}</td><td class="sm mute nw">${ago(p.updated)}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">No parcels match.</p>';
+
+/* Parcel detail modal */
+function parcelModal(id){const p=pid(id);if(!p)return toast('Parcel not found');const u=me();
+  const ev=S.audit.filter(a=>a.pid===id).sort((a,b)=>b.ts-a.ts);const tk=curTask(p);const rq=S.requests.find(r=>r.id===p.req);
+  const staff=['admin','mailroom'].includes(u.role);
+  const acts=[];
+  if(staff){acts.push(`<button class="btn" data-a="label" data-id="${id}">Print label</button>`);
+    if(p.status==='Ready for collection'){acts.push(`<button class="btn p" data-a="collect" data-id="${id}">Confirm collection</button>`);if(!tk||tk.status==='Done'||tk.status==='Failed')acts.push(`<button class="btn" data-a="assignP" data-id="${id}">Assign for delivery</button>`);acts.push(`<button class="btn" data-a="move" data-id="${id}">Move / transfer custody</button>`)}
+    if(p.status==='Registered')acts.push(`<button class="btn p" data-a="shelve" data-id="${id}">Shelve and notify</button>`);
+    if(p.status==='At mailroom')acts.push(`<button class="btn p" data-a="handover" data-id="${id}">Hand to carrier</button>`);
+    if(p.status==='Exception')acts.push(`<button class="btn p" data-a="resolve" data-id="${id}">Resolve exception</button><button class="btn d" data-a="rts" data-id="${id}">Return to sender</button>`);
+    if(p.status==='Awaiting pickup'&&(!tk||['Done','Failed'].includes(tk.status)))acts.push(`<button class="btn" data-a="assignP" data-id="${id}">Assign driver</button>`);
+    if(!DONE.includes(p.status)&&p.status!=='Exception')acts.push(`<button class="btn d" data-a="except" data-id="${id}">Flag exception</button>`)}
+  open(`<h2>${p.type} parcel <span class="mono">${p.id}</span> ${badge(p.status)}</h2>
+   <div class="grid g64"><div><div class="kv">
+    <div><span>Recipient / destination</span>${esc(p.to?uname(p.to)+' · '+(uid(p.to)?.office||''):p.ext?p.ext.join(', '):'—')}</div>
+    <div><span>Sender / requester</span>${esc(p.from)}</div><div><span>Carrier</span>${esc(p.carrier)}</div><div><span>Carrier tracking</span><span class="mono">${esc(p.trk||'—')}</span></div>
+    <div><span>Mailroom · shelf</span>${esc(mrName(p.mr))}${p.shelf?' · '+esc(p.shelf):''}</div><div><span>Current custody</span>${esc(uname(p.custody))}</div>
+    <div><span>Weight · pieces</span>${esc(p.weight)} kg · ${esc(p.pieces)}</div><div><span>Received</span>${fmtT(p.created)}</div>
+    ${p.flag&&p.flag!=='None'?`<div><span>Flag</span><span class="b red">${esc(p.flag)}</span></div>`:''}${rq?`<div><span>Linked request</span><a href="#" data-a="request" data-id="${rq.id}">${rq.id}</a> ${badge(rq.status,RQC)}</div>`:''}
+    ${tk?`<div><span>Driver task</span>${tk.id} · ${esc(uname(tk.driver))} · ${esc(tk.status)}</div>`:''}${staff&&p.type==='Inbound'?`<div><span>Pickup code</span><span class="mono">${p.code}</span></div>`:''}</div>
+    ${p.pod?podBlock(p.pod):''}
+    <h3 style="margin:18px 0 10px">Chain of custody</h3><ul class="tl">${ev.map(a=>`<li><b>${esc(a.act)}</b> ${badge(a.status)}<div class="t">${fmtT(a.ts)} · by ${esc(uname(a.by))} · ${esc(a.loc)}</div>${a.custody?`<div class="sm">Custody: ${esc(a.custody)}</div>`:''}${a.note?`<div class="sm mute">${esc(a.note)}</div>`:''}</li>`).join('')}</ul></div>
+   <div>${code128(p.id)}<div class="mono sm" style="text-align:center">${p.id}</div><div style="text-align:center;margin-top:10px">${qrSvg(trackUrl(p),132)}<div class="sm mute">Scan to track</div></div></div></div>
+   <div class="actions">${acts.join('')}</div>`)}
+const trackUrl=p=>'PT:'+p.id;
+const podBlock=pod=>`<div class="card" style="margin-top:14px;background:var(--steel);border:0"><h3>${pod.kind==='Collection'?'Proof of collection':'Electronic proof of delivery'}</h3><div class="grid g2"><div class="sm">Received by <b>${esc(pod.name)}</b><br>${fmtT(pod.ts)}<br>Witnessed by ${esc(uname(pod.by))}${pod.idcheck?'<br>ID: '+esc(pod.idcheck):''}${pod.note?'<br>'+esc(pod.note):''}</div><div>${pod.sig==='seed'?seedSig(pod.name):pod.sig?`<img src="${esc(pod.sig)}" alt="Signature" style="width:100%;max-height:90px;object-fit:contain;background:#fff;border-radius:6px">`:''}${pod.photo?`<img src="${esc(pod.photo)}" alt="Delivery photo" style="width:100%;margin-top:6px;border-radius:6px">`:''}</div></div></div>`;
+function seedSig(name){let x=10,d=`M10 50`;const r=rng(name.length*97+name.charCodeAt(0));for(let i=0;i<18;i++){x+=8+r()*10;d+=` Q${x-6} ${15+r()*60} ${x} ${30+r()*30}`}return `<svg viewBox="0 0 ${x+10} 80" style="width:100%;height:80px;background:#fff;border-radius:6px" aria-label="Signature of ${esc(name)}"><path d="${d}" fill="none" stroke="#1b2a6b" stroke-width="2.2" stroke-linecap="round"/></svg>`}
+
+/* Label print + ZPL */
+function labelModal(id){const p=pid(id);const to=p.to?uid(p.to):null;
+  const zpl=`^XA\n^CI28\n^CF0,30^FO30,30^FDUniversity Mail Services^FS\n^CF0,24^FO30,70^FD${p.type.toUpperCase()} · ${mrName(p.mr)}^FS\n^FO30,110^BY3^BCN,110,Y,N,N^FD${p.id}^FS\n^CF0,42^FO30,270^FD${to?to.name:(p.ext?p.ext[0]:'')}^FS\n^CF0,26^FO30,320^FD${to?to.office:(p.ext?p.ext[1]:'')}^FS\n^FO30,360^FDShelf ${p.shelf||'-'}  Carrier ${p.carrier} ${p.trk||''}^FS\n^FO560,250^BQN,2,5^FDQA,PT:${p.id}^FS\n^XZ`;
+  open(`<h2>Label ${p.id}</h2><div class="grid g2"><div class="printarea"><div class="lbl"><div class="top2"><span>University Mail Services</span><span>${p.type.toUpperCase()}</span></div>${code128(p.id)}<div class="mono" style="text-align:center;font-weight:700">${p.id}</div>
+   <div class="row2"><div><div class="big">${esc(to?to.name:p.ext?p.ext[0]:'')}</div><div>${esc(to?to.office+' · '+to.dept:p.ext?p.ext[1]:'')}</div><div style="margin-top:4px">${esc(mrName(p.mr))}${p.shelf?' · Shelf '+esc(p.shelf):''}</div><div>${esc(p.carrier)} ${esc(p.trk||'')}</div><div>${fmtT(p.created)} · ${esc(p.weight)} kg</div></div>${qrSvg(trackUrl(p),92)}</div></div></div>
+   <div><label>Printer<select><option>${esc(S.settings.printer.split(' · ')[0])}</option><option>${esc(S.settings.printer.split(' · ')[1]||'Zebra ZT411')}</option></select></label><label style="margin-top:10px">ZPL sent to the Zebra printer<textarea class="mono" id="zpl" rows="9" readonly>${esc(zpl)}</textarea></label>
+   <div class="actions"><button class="btn p" data-a="doPrint" data-id="${id}">Print 4×6 label</button><button class="btn" data-a="copy" data-t="zpl">Copy ZPL</button></div><p class="note">Printing from the embedded preview may be blocked. Open the downloaded HTML file in a browser to print, or send the ZPL to the printer over its network port (9100).</p></div></div>`)}
+
+/* Requests */
+let rf='open';
+V.requests=u=>{let L=scopeR(u).slice().sort((a,b)=>b.created-a.created);const n={open:L.filter(r=>!['Closed','Rejected','Cancelled'].includes(r.status)).length};
+  if(rf==='open')L=L.filter(r=>!['Closed','Rejected','Cancelled'].includes(r.status));else if(rf!=='all')L=L.filter(r=>r.status===rf);
+  return `<div class="hd"><div><h1>${u.role==='recipient'?'My requests':'Requests and approvals'}</h1><p>Submit → review → approve → assign → in progress → complete → close. Requests can be rejected or rescheduled at any open stage.</p></div><button class="btn p" data-a="newReq">New request</button></div>
+  <div class="tabs">${[['open','Open ('+n.open+')'],['Submitted','Submitted'],['Under review','Under review'],['Approved','Approved'],['Assigned','Assigned'],['Completed','Completed'],['Closed','Closed'],['all','All']].map(([k,l])=>`<button class="${rf===k?'on':''}" data-a="rf" data-id="${k}">${l}</button>`).join('')}</div>
+  <div class="card scroll">${reqTable(L)}</div>`};
+const reqTable=L=>L.length?`<table class="stack"><thead><tr><th>Ref</th><th>Type</th><th>Requested by</th><th>To</th><th>Preferred</th><th>Priority</th><th>Status</th></tr></thead><tbody>${L.map(r=>`<tr class="click" data-a="request" data-id="${r.id}"><td class="mono nw">${r.id}</td><td>${esc(r.type)}</td><td>${esc(uname(r.by))}</td><td class="sm">${esc(r.to)}</td><td class="sm nw">${fmtT(r.pref)}</td><td>${r.priority==='Urgent'?'<span class="b red">Urgent</span>':'Normal'}</td><td>${badge(r.status,RQC)}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">No requests here.</p>';
+function requestModal(id){const r=S.requests.find(x=>x.id===id);if(!r)return;const u=me();const staff=['admin','mailroom'].includes(u.role);const i=RQSTEPS.indexOf(r.status);
+  const a=[];const openSt=!['Closed','Rejected','Cancelled'].includes(r.status);
+  if(staff){if(r.status==='Submitted')a.push(`<button class="btn p" data-a="rq" data-op="review" data-id="${id}">Start review</button>`);
+    if(['Submitted','Under review'].includes(r.status))a.push(`<button class="btn p" data-a="rq" data-op="approve" data-id="${id}">Approve</button><button class="btn d" data-a="rq" data-op="reject" data-id="${id}">Reject</button>`);
+    if(r.status==='Approved')a.push(`<label style="flex:1 1 200px">Driver<select id="rqDriver">${S.users.filter(x=>x.role==='driver'&&x.active).map(d=>`<option value="${d.id}">${esc(d.name)} (${S.tasks.filter(t=>t.driver===d.id&&!['Done','Failed'].includes(t.status)).length} active)</option>`).join('')}</select></label><button class="btn p" data-a="rq" data-op="assign" data-id="${id}" style="align-self:end">Assign</button>`);
+    if(r.status==='Completed')a.push(`<button class="btn p" data-a="rq" data-op="close" data-id="${id}">Close request</button>`)}
+  if(openSt&&r.status!=='Completed')a.push(`<button class="btn" data-a="rq" data-op="resched" data-id="${id}">Reschedule</button>`);
+  if(r.by===u.id&&['Submitted','Under review'].includes(r.status))a.push(`<button class="btn d" data-a="rq" data-op="cancel" data-id="${id}">Cancel request</button>`);
+  open(`<h2>${esc(r.type)} <span class="mono">${r.id}</span> ${badge(r.status,RQC)}</h2>
+   <div class="steps">${RQSTEPS.map((s,k)=>`<span class="${k<i?'done':k===i?'cur':''}">${s}</span>`).join('')}</div>
+   <div class="kv"><div><span>Requested by</span>${esc(uname(r.by))}</div><div><span>From</span>${esc(r.from)}</div><div><span>To</span>${esc(r.to)}</div><div><span>Items</span>${esc(r.desc)}</div><div><span>Preferred date</span>${fmtT(r.pref)}</div><div><span>Priority</span>${esc(r.priority)}</div><div><span>Mailroom</span>${esc(mrName(r.mr))}</div>${r.parcel?`<div><span>Parcel</span><a href="#" data-a="parcel" data-id="${r.parcel}">${r.parcel}</a></div>`:''}${r.driver?`<div><span>Driver</span>${esc(uname(r.driver))}</div>`:''}</div>
+   <div id="rqExtra"></div><div class="actions">${a.join('')}</div>
+   <h3 style="margin:18px 0 10px">Workflow history</h3><ul class="tl">${r.hist.slice().reverse().map(h=>`<li><b>${esc(h.status)}</b><div class="t">${fmtT(h.ts)} · ${esc(uname(h.by))}</div>${h.note?`<div class="sm mute">${esc(h.note)}</div>`:''}</li>`).join('')}</ul>`)}
+function newReqModal(preParcel){const u=me();const P=pid(preParcel);
+  open(`<h2>New request</h2><form data-f="newReq" class="grid g2">
+   <label>Request type<select name="type" id="nrType"><option ${P?'':'selected'}>Outbound shipment</option><option>Internal transfer</option><option ${P?'selected':''}>Desk delivery</option></select></label>
+   <label>Priority<select name="priority"><option>Normal</option><option>Urgent</option></select></label>
+   <label data-k="ext">External recipient (organisation, contact)<input name="ext" placeholder="e.g. Qatar National Library – Acquisitions"></label>
+   <label data-k="ext">External address<input name="addr" placeholder="Street, city, country"></label>
+   <label data-k="int" class="hide">Deliver to (staff or student)<select name="toUser">${S.users.filter(x=>x.active&&x.id!==u.id).map(x=>`<option value="${x.id}">${esc(x.name)} – ${esc(x.office)}</option>`).join('')}</select></label>
+   <label data-k="desk" class="hide">Parcel waiting for you<select name="parcel">${scopeP(u).filter(p=>p.to===u.id&&p.status==='Ready for collection').map(p=>`<option value="${p.id}" ${p.id===preParcel?'selected':''}>${p.id} – ${esc(p.carrier)} from ${esc(p.from)}</option>`).join('')||'<option value="">No parcels on shelf</option>'}</select></label>
+   <label>Collect from / my location<input name="from" value="${esc(u.office||'')}"></label>
+   <label>Preferred date and time<input type="datetime-local" name="pref" value="${localDT(Date.now()+3*H)}" required></label>
+   <label style="grid-column:1/-1">Items and notes<textarea name="desc" placeholder="What is being sent, number of items, special handling"></textarea></label>
+   <div class="actions" style="grid-column:1/-1"><button class="btn p" type="submit">Submit for approval</button></div></form>`);
+  const sync=()=>{const t=$('#nrType').value;$$('[data-k]').forEach(el=>el.classList.toggle('hide',!(el.dataset.k==='ext'&&t==='Outbound shipment'||el.dataset.k==='int'&&t==='Internal transfer'||el.dataset.k==='desk'&&t==='Desk delivery')))};
+  $('#nrType').addEventListener('change',sync);sync()}
+
+/* Dispatch */
+V.dispatch=u=>{const P=scopeP(u);const queue=P.filter(p=>(p.status==='Awaiting pickup'||(p.status==='Ready for collection'&&S.requests.some(r=>r.parcel===p.id&&r.status==='Approved')))&&!S.tasks.some(t=>t.parcel===p.id&&!['Done','Failed'].includes(t.status)));
+  const shelf=P.filter(p=>p.status==='Ready for collection'&&!queue.includes(p)).slice(0,40);
+  const drivers=S.users.filter(x=>x.role==='driver'&&x.active);
+  return `<div class="hd"><div><h1>Dispatch board</h1><p>${queue.length} approved jobs waiting for a driver. Assign, print labels and message drivers.</p></div></div>
+  <div class="grid g64"><div class="card"><h2>Ready to assign</h2>${queue.length?`<table class="stack"><thead><tr><th>Ref</th><th>Job</th><th>Route</th><th>Driver</th><th></th></tr></thead><tbody>${queue.map(p=>{const rq=S.requests.find(r=>r.parcel===p.id||r.id===p.req);return `<tr><td class="mono"><a href="#" data-a="parcel" data-id="${p.id}">${p.id}</a></td><td class="sm">${esc(rq?rq.type:p.type)}${rq&&rq.priority==='Urgent'?' <span class="b red">Urgent</span>':''}</td><td class="sm">${esc(rq?rq.from:mrName(p.mr))} → ${esc(rq?rq.to:'')}</td><td><select id="drv-${p.id}" aria-label="Driver for ${p.id}">${drivers.map(d=>`<option value="${d.id}">${esc(d.name)}</option>`).join('')}</select></td><td class="nw"><button class="btn s p" data-a="assignQ" data-id="${p.id}">Assign</button> <button class="btn s" data-a="label" data-id="${p.id}">Label</button></td></tr>`}).join('')}</tbody></table>`:'<p class="empty">Nothing waiting. Approve a request or choose “Deliver to desk” at intake.</p>'}
+   <h3 style="margin:18px 0 8px">On shelves (assign for desk delivery)</h3><div class="tools"><label>Parcel<select id="shelfP">${shelf.map(p=>`<option value="${p.id}">${p.id} – ${esc(uname(p.to))} (${esc(mrName(p.mr))})</option>`).join('')}</select></label><label>Driver<select id="shelfD">${drivers.map(d=>`<option value="${d.id}">${esc(d.name)}</option>`).join('')}</select></label><button class="btn" data-a="assignShelf">Assign delivery</button></div></div>
+   <form class="card" data-f="driverMsg"><h2>Custom driver notification</h2><label>Send to<select name="to"><option value="all">All drivers on shift</option>${drivers.map(d=>`<option value="${d.id}">${esc(d.name)}</option>`).join('')}</select></label>
+    <label style="margin-top:8px">Message<textarea name="msg" required placeholder="e.g. Loading bay B closed 13:00–14:00, use gate 4."></textarea></label>
+    <div class="sm mute" style="margin-top:8px">Channels: ${Object.entries(S.settings.matrix.driver_custom).filter(([,v])=>v).map(([k])=>CHANNELS[k]).join(', ')} (change in Administration)</div>
+    <div class="actions"><button class="btn p" type="submit">Send to drivers</button></div></form></div>
+  <h2 style="margin:20px 0 10px">Driver lanes</h2><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">${drivers.map(d=>{const T=S.tasks.filter(t=>t.driver===d.id&&!['Done','Failed'].includes(t.status));const done=S.tasks.filter(t=>t.driver===d.id&&t.status==='Done'&&t.done>=dayStart(Date.now())).length;
+    return `<div class="lane"><h3>${esc(d.name)}<span class="b ${T.length?'blue':''}">${T.length}</span></h3>${T.map(t=>`<div class="mini"><b class="mono">${t.parcel}</b> · ${t.kind} ${badge(t.status==='Assigned'?'Assigned':'Picked up')}<div class="mute">${esc(t.from)} → ${esc(t.to)}</div><div class="${t.due<Date.now()?'':'mute'}" style="${t.due<Date.now()?'color:var(--red)':''}">Due ${fmtT(t.due)}</div></div>`).join('')||'<div class="mute sm" style="padding:6px">No active tasks</div>'}<div class="sm mute" style="padding:4px">${done} completed today</div></div>`}).join('')}</div>`};
+
+/* Driver app */
+let drvSel='';
+V.driver=u=>{const did=u.role==='driver'?u.id:(drvSel||S.users.find(x=>x.role==='driver').id);const d=uid(did);
+  const T=S.tasks.filter(t=>t.driver===did).sort((a,b)=>a.due-b.due);const act=T.filter(t=>!['Done','Failed'].includes(t.status));const done=T.filter(t=>['Done','Failed'].includes(t.status)&&(t.done||t.created)>=dayStart(Date.now())-D).reverse();
+  return `<div class="hd"><div><h1>${act.length} stop${act.length===1?'':'s'} for ${esc(d.name.split(' ')[0])}</h1><p>Scan each parcel at pickup to take custody, then capture a signature at delivery.</p></div>${u.role==='admin'?`<label style="min-width:220px">Viewing driver<select id="drvSel">${S.users.filter(x=>x.role==='driver').map(x=>`<option value="${x.id}" ${x.id===did?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>`:''}</div>
+  <div class="grid g2"><div>${act.map(t=>{const p=pid(t.parcel);const late=t.due<Date.now();return `<div class="task"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><span><b class="mono">${t.parcel}</b> · ${t.kind}</span>${badge(t.status==='Assigned'?'Assigned':p.status)}</div>
+    <div class="route">${esc(t.from)} → ${esc(t.to)}</div><div class="sm ${late?'':'mute'}" style="${late?'color:var(--red)':''}">Due ${fmtT(t.due)}${late?' · late':''} · ${esc(p.to?uname(p.to):p.ext?.[0]||'')}</div>${p.flag&&p.flag!=='None'?`<div class="b red" style="margin-top:6px">${esc(p.flag)}</div>`:''}
+    <div class="actions">${t.status==='Assigned'?`<button class="btn p" data-a="pickup" data-id="${t.id}">Scan and pick up</button>`:`<button class="btn p" data-a="pod" data-id="${t.id}">${t.kind==='Pickup'?'Drop at mailroom':'Deliver · capture POD'}</button>`}<button class="btn" data-a="fail" data-id="${t.id}">Failed attempt</button><button class="btn" data-a="parcel" data-id="${t.parcel}">Details</button></div></div>`}).join('')||'<div class="card empty">No open stops. New assignments appear here with a push and SMS alert.</div>'}</div>
+   <div class="card"><h2>Completed in the last 24 hours</h2>${done.length?`<ul class="feed">${done.slice(0,15).map(t=>`<li><span class="dot ${t.status==='Done'?'green':'red'}"></span><div><a href="#" data-a="parcel" data-id="${t.parcel}" class="mono">${t.parcel}</a> ${t.kind} · ${esc(t.to)}<div class="sm mute">${t.status==='Done'?'Completed':'Failed'} ${t.done?fmtT(t.done):''}${t.note?' · '+esc(t.note):''}</div></div></li>`).join('')}</ul>`:'<p class="empty">Nothing yet today.</p>'}
+   <h3 style="margin:14px 0 8px">Messages from dispatch</h3>${S.notes.filter(n=>n.to===did&&n.evt==='driver_custom'&&n.ch==='push').slice(0,4).map(n=>`<div class="mini">${esc(n.body)}<div class="mute">${ago(n.ts)}</div></div>`).join('')||'<p class="mute sm">No messages.</p>'}</div></div>`};
+function podModal(tid){const t=S.tasks.find(x=>x.id===tid);const p=pid(t.parcel);const to=p.to?uid(p.to):null;const isDrop=t.kind==='Pickup';
+  open(`<h2>${isDrop?'Hand over at mailroom':'Proof of delivery'} · <span class="mono">${p.id}</span></h2><form data-f="pod" data-id="${tid}" class="grid">
+   <label>${isDrop?'Received by (mailroom staff)':'Received by'}<input name="name" required value="${esc(isDrop?uname(staffOf(p.mr).find(x=>uid(x).role==='mailroom')||''):to?to.name.replace(/^(Dr\.|Prof\.)\s*/,''):'')}"></label>
+   <div><span class="sm mute">Signature</span><canvas class="sig" id="sig" width="600" height="160" aria-label="Signature pad"></canvas><button type="button" class="btn s" data-a="sigClear" style="margin-top:6px">Clear signature</button></div>
+   <label>Photo of delivered item (optional)<input type="file" accept="image/*" capture="environment" id="podPhoto"></label>
+   <label>Notes<input name="note" placeholder="e.g. left with department secretary"></label>
+   <div class="actions"><button class="btn p" type="submit">Confirm ${isDrop?'handover':'delivery'}</button></div></form>`);
+  sigPad($('#sig'))}
+function sigPad(c){const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.lineWidth=2.4;x.lineCap='round';x.strokeStyle='#1b2a6b';let dn=false;c.dataset.blank='1';
+  const pt=e=>{const r=c.getBoundingClientRect();return[(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]};
+  c.onpointerdown=e=>{dn=true;c.setPointerCapture(e.pointerId);x.beginPath();x.moveTo(...pt(e))};c.onpointermove=e=>{if(!dn)return;x.lineTo(...pt(e));x.stroke();c.dataset.blank=''};c.onpointerup=()=>dn=false}
+function readPhoto(inp){return new Promise(res=>{const f=inp?.files?.[0];if(!f)return res(null);const img=new Image();img.onload=()=>{const k=Math.min(1,320/img.width);const cv=document.createElement('canvas');cv.width=img.width*k;cv.height=img.height*k;cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);res(cv.toDataURL('image/jpeg',.7));URL.revokeObjectURL(img.src)};img.onerror=()=>res(null);img.src=URL.createObjectURL(f)})}
+
+/* Scan & track */
+let lastScan='';
+V.scan=u=>`<div class="hd"><div><h1>Scan or look up a parcel</h1><p>Point a Zebra scanner at any barcode or QR (it types into the box and presses Enter), or type a reference, carrier tracking number or pickup code.</p></div></div>
+ <div class="grid g64"><div><form class="card" data-f="scan"><label>Barcode, QR, reference or tracking number<input id="scanIn" name="q" autocomplete="off" placeholder="PT260150, 1Z…, 4829175530, pickup code" value="${esc(lastScan)}"></label>
+  <div class="actions"><button class="btn p" type="submit">Look up</button>${u.role!=='recipient'?`<button class="btn" type="button" data-a="simScan">Simulate a scan</button>`:''}</div></form><div id="scanRes" style="margin-top:14px">${lastScan?scanResult(lastScan,u):''}</div></div>
+  <div class="card"><h2>Connected devices</h2><div class="kv"><div><span>Scanners</span>${esc(S.settings.scanner)}</div><div><span>Label printers</span>${esc(S.settings.printer)}</div></div><p class="note">Zebra scanners work as keyboard input, so any scan lands in the box on the left. Supported symbologies: Code 128, QR, Data Matrix, PDF417, EAN/UPC and carrier 1D codes.</p>
+  ${u.role==='recipient'?'':`<h3 style="margin:14px 0 8px">Try these</h3>${scopeP(u).filter(p=>!DONE.includes(p.status)).slice(0,4).map(p=>`<button class="btn s" style="margin:0 6px 6px 0" data-a="scanThis" data-id="${p.id}">${p.id}</button>`).join('')}`}</div></div>`;
+function findAny(q){q=q.trim().toUpperCase().replace(/^PT:/,'').replace(/\s/g,'');const pk=q.match(/^PICKUP:(PT\d+):(\d{6})$/);if(pk)return{p:pid(pk[1]),code:pk[2]===pid(pk[1])?.code};
+  const p=S.parcels.find(x=>x.id===q||(x.trk&&x.trk.toUpperCase()===q)||x.code===q);if(p)return{p,code:p.code===q};const r=S.requests.find(x=>x.id===q);return r?{r}:{}}
+function scanResult(q,u){const f=findAny(q);if(f.r)return `<div class="card">Request <a href="#" data-a="request" data-id="${f.r.id}">${f.r.id}</a> ${badge(f.r.status,RQC)}</div>`;
+  const p=f.p;if(!p||!scopeP(u).includes(p))return `<div class="card empty">No parcel found for “${esc(q)}”${p?' in your access scope':''}.</div>`;
+  const staff=['admin','mailroom'].includes(u.role);const evs=S.audit.filter(a=>a.pid===p.id).slice(-4).reverse();
+  return `<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><h2><span class="mono">${p.id}</span> ${badge(p.status)}</h2>${f.code?'<span class="b green">Pickup code verified</span>':''}</div>
+   <div class="kv" style="margin-top:10px"><div><span>For</span>${esc(p.to?uname(p.to):p.ext?.[0]||'')}</div><div><span>Where</span>${esc(mrName(p.mr))} ${esc(p.shelf)}</div><div><span>Custody</span>${esc(uname(p.custody))}</div><div><span>Carrier</span>${esc(p.carrier)} ${esc(p.trk||'')}</div></div>
+   <ul class="tl" style="margin-top:12px">${evs.map(a=>`<li><b>${esc(a.act)}</b><div class="t">${fmtT(a.ts)} · ${esc(uname(a.by))}</div></li>`).join('')}</ul>
+   <div class="actions"><button class="btn" data-a="parcel" data-id="${p.id}">Full history</button>${staff&&p.status==='Ready for collection'?`<button class="btn p" data-a="collect" data-id="${p.id}">Confirm collection</button>`:''}${staff&&['Ready for collection','Registered','At mailroom'].includes(p.status)?`<button class="btn" data-a="move" data-id="${p.id}">Check in / move</button>`:''}</div></div>`}
+
+/* Audit */
+let af={q:'',act:'',days:'7'};
+V.audit=u=>{const P=new Set(scopeP(u).map(p=>p.id));let L=S.audit.filter(a=>P.has(a.pid));const since=Date.now()-(+af.days)*D;L=L.filter(a=>a.ts>=since);
+  if(af.q){const q=af.q.toLowerCase();L=L.filter(a=>[a.pid,a.act,uname(a.by),a.custody,a.note,a.loc].join(' ').toLowerCase().includes(q))}
+  if(af.act)L=L.filter(a=>a.status===af.act);L=L.slice().reverse();
+  return `<div class="hd"><div><h1>Audit trail</h1><p>${L.length} immutable events: receipts, label prints, custody transfers, pickups, deliveries, collections and exceptions.</p></div><div class="actions" style="margin:0"><button class="btn" data-a="csv" data-k="audit">Copy CSV</button><button class="btn" data-a="dl" data-k="audit">Download CSV</button></div></div>
+  <div class="tools"><label>Search<input id="afq" value="${esc(af.q)}" placeholder="Parcel, person, location, note"></label><label>Resulting status<select id="afact"><option value="">Any</option>${Object.keys(STC).map(s=>`<option ${af.act===s?'selected':''}>${s}</option>`).join('')}</select></label><label>Period<select id="afdays">${[['1','24 hours'],['7','7 days'],['30','30 days'],['90','90 days']].map(([v,l])=>`<option value="${v}" ${af.days===v?'selected':''}>${l}</option>`).join('')}</select></label></div>
+  <div class="card scroll"><table class="stack"><thead><tr><th>Time</th><th>Parcel</th><th>Event</th><th>Status</th><th>By</th><th>Custody</th><th>Location</th></tr></thead><tbody>${L.slice(0,200).map(a=>`<tr><td class="nw sm">${fmtT(a.ts)}</td><td class="mono"><a href="#" data-a="parcel" data-id="${a.pid}">${a.pid}</a></td><td>${esc(a.act)}${a.note?`<div class="sm mute">${esc(a.note)}</div>`:''}</td><td>${badge(a.status)}</td><td class="sm">${esc(uname(a.by))}</td><td class="sm">${esc(a.custody)}</td><td class="sm">${esc(a.loc)}</td></tr>`).join('')}</tbody></table>${L.length>200?`<p class="note">First 200 of ${L.length} shown; the CSV holds them all.</p>`:''}</div>`};
+
+/* Notifications */
+let nSel=null,nAll=false;
+V.notifications=u=>{let L=u.role==='admin'&&nAll?S.notes:S.notes.filter(n=>n.to===u.id);const sel=S.notes.find(n=>n.id===nSel)||L[0];
+  return `<div class="hd"><div><h1>Notifications</h1><p>Every email, SMS, Teams message and push alert sent by the system${u.role==='admin'&&nAll?' to everyone':' to you'}. Channels per event are set in Administration.</p></div><div class="actions" style="margin:0">${u.role==='admin'?`<button class="btn" data-a="nAll">${nAll?'Show only mine':'Show all users'}</button>`:''}<button class="btn" data-a="readAll">Mark all read</button></div></div>
+  <div class="grid g64"><div class="card scroll">${L.length?`<table class="stack"><thead><tr><th>When</th><th>Channel</th><th>To</th><th>Subject</th></tr></thead><tbody>${L.slice(0,150).map(n=>`<tr class="click" data-a="nSel" data-id="${n.id}" style="${n.read?'':'font-weight:600'}"><td class="nw sm">${ago(n.ts)}</td><td><span class="b ${n.ch==='email'?'mar':n.ch==='sms'?'amber':n.ch==='teams'?'blue':'green'}">${CHANNELS[n.ch]}</span></td><td class="sm">${esc(uname(n.to))}</td><td class="sm">${esc(n.subj)}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">No notifications yet.</p>'}</div>
+   <div class="card">${sel?`<div class="sm mute">${CHANNELS[sel.ch]} · ${fmtT(sel.ts)}</div><div class="sm" style="margin:8px 0">${sel.ch==='email'?`From: ${esc(S.settings.sender)}@${esc(S.settings.domain)}<br>`:''}To: ${esc(sel.addr||'')}</div><h3>${esc(sel.subj)}</h3><p>${esc(sel.body)}</p><p class="sm mute">Trigger: ${esc(EVENTS[sel.evt]||sel.evt)}</p>`:'<p class="empty">Select a message to preview it.</p>'}</div></div>`};
+
+/* Reports */
+let rp={days:'30',mr:''};
+V.reports=u=>{const now=Date.now(),since=dayStart(now)-(+rp.days-1)*D;let P=scopeP(u).filter(p=>p.created>=since);if(rp.mr)P=P.filter(p=>p.mr===rp.mr);
+  const ids=new Set(P.map(p=>p.id));const A=S.audit.filter(a=>ids.has(a.pid));
+  const fin=P.filter(p=>DONE.includes(p.status));const dwell=P.filter(p=>p.pod&&p.type==='Inbound').map(p=>p.pod.ts-p.created);const avgD=dwell.length?dwell.reduce((a,b)=>a+b,0)/dwell.length:0;
+  const T=S.tasks.filter(t=>ids.has(t.parcel)&&t.status==='Done');const onTime=T.length?Math.round(T.filter(t=>t.done<=t.due).length/T.length*100):0;
+  const handle=P.map(p=>{const e=A.filter(a=>a.pid===p.id);const r=e.find(a=>a.status==='Ready for collection');return r?r.ts-p.created:null}).filter(x=>x!==null);
+  const statusC={};P.forEach(p=>statusC[p.status]=(statusC[p.status]||0)+1);const carC={};P.filter(p=>p.type!=='Internal').forEach(p=>carC[p.carrier]=(carC[p.carrier]||0)+1);
+  const mx=o=>Math.max(1,...Object.values(o));
+  const mrRows=MAILROOMS.filter(m=>u.scope.includes(m.id)&&(!rp.mr||rp.mr===m.id)).map(m=>{const pp=P.filter(p=>p.mr===m.id);const h=pp.map(p=>{const r=A.find(a=>a.pid===p.id&&a.status==='Ready for collection');return r?r.ts-p.created:null}).filter(x=>x!==null);const staff=S.users.filter(x=>x.role==='mailroom'&&x.scope.includes(m.id)).length||1;const sh=pp.filter(p=>p.status==='Ready for collection').length;
+    return {m,n:pp.length,in:pp.filter(p=>p.type==='Inbound').length,done:pp.filter(p=>DONE.includes(p.status)).length,avg:h.length?h.reduce((a,b)=>a+b,0)/h.length:0,per:(pp.length/staff/(+rp.days)).toFixed(1),sh,util:Math.round(sh/m.cap*100)}});
+  const drv=S.users.filter(x=>x.role==='driver').map(d=>{const t=T.filter(x=>x.driver===d.id);const ot=t.filter(x=>x.done<=x.due).length;const avg=t.length?t.reduce((a,x)=>a+(x.done-x.created),0)/t.length:0;const f=S.tasks.filter(x=>x.driver===d.id&&x.status==='Failed'&&ids.has(x.parcel)).length;return{d,n:t.length,ot:t.length?Math.round(ot/t.length*100):0,avg,f}});
+  modalCtx.report={P,mrRows,drv};
+  afterFns.push(drawVolume);
+  return `<div class="hd"><div><h1>${P.length} parcels handled in ${rp.days==='1'?'the last day':'the last '+rp.days+' days'}</h1><p>${fin.length} completed · median shelf-to-collection ${dur(median(dwell))} · ${onTime}% of driver jobs on time.</p></div><div class="actions" style="margin:0"><button class="btn" data-a="csv" data-k="report">Copy CSV</button><button class="btn" data-a="dl" data-k="report">Download CSV</button></div></div>
+  <div class="tools"><label>Period<select id="rpdays">${[['7','7 days'],['30','30 days'],['90','90 days']].map(([v,l])=>`<option value="${v}" ${rp.days===v?'selected':''}>${l}</option>`).join('')}</select></label><label>Mailroom<select id="rpmr"><option value="">All in scope</option>${MAILROOMS.filter(m=>u.scope.includes(m.id)).map(m=>`<option value="${m.id}" ${rp.mr===m.id?'selected':''}>${esc(m.name)}</option>`).join('')}</select></label></div>
+  <div class="kpis"><div class="kpi hot"><span>Parcels handled</span><b>${P.length}</b><small>${P.filter(p=>p.type==='Inbound').length} in · ${P.filter(p=>p.type==='Internal').length} internal · ${P.filter(p=>p.type==='Outbound').length} out</small></div>
+   <div class="kpi"><span>Completion rate</span><b>${P.length?Math.round(fin.length/P.length*100):0}%</b><small>delivered, collected or dispatched</small></div>
+   <div class="kpi"><span>Avg time to recipient</span><b>${dur(avgD)}</b><small>inbound, receipt to POD</small></div>
+   <div class="kpi"><span>Avg intake handling</span><b>${dur(handle.length?handle.reduce((a,b)=>a+b,0)/handle.length:0)}</b><small>receipt to shelf</small></div>
+   <div class="kpi"><span>Driver on-time</span><b>${onTime}%</b><small>${T.length} completed jobs</small></div></div>
+  <div class="card"><h2>Daily volume</h2><div class="fig" id="volFig"><svg id="volSvg" role="img" aria-label="Daily parcel volume chart"></svg></div><div class="legend"><span><i style="background:var(--mar2)"></i>Inbound</span><span><i style="background:var(--blue)"></i>Internal</span><span><i style="background:var(--amber)"></i>Outbound</span></div></div>
+  <div class="grid g2" style="margin-top:14px"><div class="card"><h2>Current status of these parcels</h2><div class="bars">${Object.entries(statusC).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="r"><span>${esc(k)}</span><span class="t"><i style="width:${v/mx(statusC)*100}%"></i></span><span class="n" style="text-align:right">${v}</span></div>`).join('')}</div></div>
+   <div class="card"><h2>Carrier share (inbound and outbound)</h2><div class="bars">${Object.entries(carC).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="r"><span>${esc(k)}</span><span class="t"><i style="width:${v/mx(carC)*100}%"></i></span><span style="text-align:right">${v}</span></div>`).join('')}</div></div></div>
+  <div class="card scroll" style="margin-top:14px"><h2>Mailroom productivity</h2><table><thead><tr><th>Mailroom</th><th class="n">Parcels</th><th class="n">Inbound</th><th class="n">Completed</th><th class="n">Avg intake</th><th class="n">Per staff / day</th><th class="n">On shelf</th><th class="n">Shelf use</th></tr></thead><tbody>${mrRows.map(r=>`<tr><td>${esc(r.m.name)}</td><td class="n">${r.n}</td><td class="n">${r.in}</td><td class="n">${r.done}</td><td class="n">${r.avg?dur(r.avg):'—'}</td><td class="n">${r.per}</td><td class="n">${r.sh}</td><td class="n">${r.util}%</td></tr>`).join('')}</tbody></table></div>
+  <div class="card scroll" style="margin-top:14px"><h2>Driver performance</h2><table><thead><tr><th>Driver</th><th class="n">Jobs done</th><th class="n">On time</th><th class="n">Avg job time</th><th class="n">Failed attempts</th></tr></thead><tbody>${drv.map(r=>`<tr><td>${esc(r.d.name)}</td><td class="n">${r.n}</td><td class="n">${r.ot}%</td><td class="n">${r.avg?dur(r.avg):'—'}</td><td class="n">${r.f}</td></tr>`).join('')}</tbody></table></div>
+  <p class="note">Figures come from the demo's sample data, generated on first load and updated by your actions.</p>`};
+const median=a=>{if(!a.length)return 0;const s=a.slice().sort((x,y)=>x-y);return s[Math.floor(s.length/2)]};
+let volRO=null;
+function drawVolume(){const s=$('#volSvg');if(!s)return;const P=modalCtx.report.P;const n=+rp.days;const start=dayStart(Date.now())-(n-1)*D;
+  const days=Array.from({length:n},(_,i)=>{const t0=start+i*D;const pp=P.filter(p=>p.created>=t0&&p.created<t0+D);return{t0,i:pp.filter(p=>p.type==='Inbound').length,n:pp.filter(p=>p.type==='Internal').length,o:pp.filter(p=>p.type==='Outbound').length}});
+  const draw=()=>{const W=s.clientWidth,Hh=s.clientHeight;if(!W)return;const L=34,B=26,T=10,mx=Math.max(4,...days.map(d=>d.i+d.n+d.o));const step=Math.ceil(mx/4);const top=step*4;const bw=(W-L-8)/n;const y=v=>T+(Hh-T-B)*(1-v/top);
+    const cs=getComputedStyle(document.documentElement);let g='';for(let k=0;k<=4;k++){const v=k*step;g+=`<line x1="${L}" x2="${W-4}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${v}</text>`}
+    const every=Math.ceil(n/(W<520?5:10));
+    days.forEach((d,k)=>{const x=L+k*bw+bw*.15,w=Math.max(1,bw*.7);let base=0;[['i','var(--mar2)'],['n','var(--blue)'],['o','var(--amber)']].forEach(([key,c])=>{const v=d[key];if(v){g+=`<rect x="${x}" y="${y(base+v)}" width="${w}" height="${y(base)-y(base+v)}" fill="${c}"><title>${fmtD(d.t0)}: ${d.i} inbound, ${d.n} internal, ${d.o} outbound</title></rect>`;base+=v}});
+      if(k%every===0||k===n-1)g+=`<text x="${x+w/2}" y="${Hh-8}" text-anchor="middle" font-size="11" fill="var(--mute)">${new Date(d.t0).getDate()}/${new Date(d.t0).getMonth()+1}</text>`});
+    s.innerHTML=g};
+  if(volRO)volRO.disconnect();volRO=new ResizeObserver(draw);volRO.observe(s);draw()}
+
+/* Admin */
+let adTab='users';
+V.admin=u=>{const tabs=[['users','Users & Entra ID'],['mailrooms','Mailrooms'],['rules','Notification rules'],['integrations','Integrations & hosting'],['demo','Demo data']];
+  let body='';
+  if(adTab==='users'){const recipients=S.entra.total;body=`<div class="grid g64"><div class="card scroll"><h2>Directory users</h2><table class="stack"><thead><tr><th>Name</th><th>Email</th><th>Department</th><th>Role</th><th>Mailroom scope</th><th>Status</th></tr></thead><tbody>${S.users.map(x=>`<tr><td>${esc(x.name)}<div class="sm mute">${esc(x.title)}</div></td><td class="sm">${esc(x.email+S.settings.domain)}</td><td class="sm">${esc(x.dept)}</td><td><select data-a="role" data-id="${x.id}" aria-label="Role for ${esc(x.name)}">${Object.entries(ROLES).map(([k,l])=>`<option value="${k}" ${x.role===k?'selected':''}>${l}</option>`).join('')}</select></td><td class="sm">${x.role==='admin'?'All':x.role==='mailroom'?esc(x.scope.map(s=>s.replace('MR','#')).join(', ')):'Home: '+esc(mrName(x.mr))}</td><td>${x.active?'<span class="b green">Active</span>':'<span class="b">Disabled</span>'}</td></tr>`).join('')}</tbody></table></div>
+    <div class="card"><h2>Microsoft Entra ID sync</h2><div class="kv"><div><span>Tenant</span>${esc(S.settings.domain)}</div><div><span>Last sync</span>${ago(S.entra.last)}</div><div><span>Schedule</span>Every 4 hours + on sign-in</div><div><span>Groups mapped</span>MailServices-Staff → Mailroom, Transport-Drivers → Driver, All-Staff + Students → Recipient</div></div>
+     <div class="sm" style="margin-top:12px">Recipient licence: <b>${recipients.toLocaleString()}</b> of 1,500</div><div class="meter"><i style="width:${recipients/1500*100}%"></i></div>
+     <div class="actions"><button class="btn p" data-a="sync">Sync now</button></div><h3 style="margin:14px 0 6px">Sync log</h3><ul class="feed">${S.entra.log.slice(0,6).map(l=>`<li><span class="dot mar"></span><div class="sm">${esc(l)}</div></li>`).join('')}</ul></div></div>`}
+  if(adTab==='mailrooms')body=`<div class="grid g3">${MAILROOMS.map(m=>{const sh=S.parcels.filter(p=>p.mr===m.id&&p.status==='Ready for collection').length;const st=S.users.filter(x=>x.role==='mailroom'&&x.scope.includes(m.id));return `<div class="card"><h3>${esc(m.name)}</h3><div class="sm mute">${m.id} · ${esc(m.bldg)}</div><div class="meter"><i style="width:${Math.min(100,sh/m.cap*100)}%"></i></div><div class="sm">${sh} of ${m.cap} shelf slots used</div><div class="sm" style="margin-top:6px">Staff: ${st.map(x=>esc(x.name)).join(', ')||'<span class="mute">covered by Central</span>'}</div><div class="sm mute">Hours: Sun–Thu 07:30–16:30</div></div>`}).join('')}</div>`;
+  if(adTab==='rules')body=`<form class="card scroll" data-f="rules"><h2>Which channels each event uses</h2><table class="matrix"><thead><tr><th>Event</th>${Object.values(CHANNELS).map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${Object.entries(EVENTS).map(([k,l])=>`<tr><td>${l}</td>${Object.keys(CHANNELS).map(c=>`<td><input type="checkbox" name="${k}.${c}" ${S.settings.matrix[k][c]?'checked':''} aria-label="${l} by ${CHANNELS[c]}"></td>`).join('')}</tr>`).join('')}</tbody></table>
+   <div class="grid g3" style="margin-top:14px"><label>Sender address<input name="sender" value="${esc(S.settings.sender)}"></label><label>Email domain<input name="domain" value="${esc(S.settings.domain)}"></label><label>Reminder after (hours)<input name="reminderH" type="number" min="1" value="${S.settings.reminderH}"></label></div>
+   <div class="actions"><button class="btn p" type="submit">Save rules</button></div></form>`;
+  if(adTab==='integrations')body=`<div class="grid g2"><div class="card"><h2>Identity and email</h2><div class="kv"><div><span>Single sign-on</span>Microsoft Entra ID · OpenID Connect</div><div><span>User provisioning</span>Microsoft Graph delta sync</div><div><span>Mail sending</span>Microsoft 365 via Graph sendMail as ${esc(S.settings.sender)}@${esc(S.settings.domain)}</div><div><span>SMS sender ID</span>${esc(S.settings.smsSender)}</div><div><span>Teams</span>Adaptive card via bot</div></div></div>
+   <div class="card"><h2>Hosting and data</h2><div class="kv"><div><span>Region</span>${esc(S.settings.hosting)}</div><div><span>Backups</span>Daily, 35-day retention, EU only</div><div><span>Encryption</span>TLS 1.2+ in transit, AES-256 at rest</div><div><span>Audit retention</span>7 years, write-once</div></div></div>
+   <div class="card"><h2>Hardware</h2><div class="kv"><div><span>Label printers</span>${esc(S.settings.printer)}</div><div><span>Scanners</span>${esc(S.settings.scanner)}</div><div><span>Label format</span>4×6 in, Code 128 + QR, ZPL II</div></div></div>
+   <div class="card"><h2>Mobile</h2><p class="sm">The same web app runs on phones and tablets. Drivers use it on Zebra TC-series handhelds for scanning, signatures and photos.</p></div></div><p class="note">This panel describes how a production deployment would be configured. Nothing here connects to a real service in the demo.</p>`;
+  if(adTab==='demo')body=`<div class="card"><h2>Demo data</h2><p>The demo keeps everything in this browser's storage. Open it in a second tab to see changes appear in real time.</p><div class="actions"><button class="btn" data-a="live">${live?'Stop':'Start'} live simulation</button><button class="btn d" data-a="reset">Reset sample data</button></div><p class="note">${S.parcels.length} parcels, ${S.requests.length} requests, ${S.tasks.length} driver tasks, ${S.audit.length} audit events, ${S.notes.length} notifications.</p><div id="resetAsk"></div></div>`;
+  return `<div class="hd"><div><h1>Administration</h1><p>Users, roles and mailroom scope, notification rules, integrations and hosting.</p></div></div><div class="tabs">${tabs.map(([k,l])=>`<button class="${adTab===k?'on':''}" data-a="adTab" data-id="${k}">${l}</button>`).join('')}</div>${body}`};
+
+/* ---------- modal ---------- */
+function open(html){$('#modal').innerHTML=`<div class="ov" data-a="ovClose"><div class="dlg" role="dialog" aria-modal="true"><button class="x" data-a="close" aria-label="Close">×</button>${html}</div></div>`;const f=$('#modal .dlg input,#modal .dlg select,#modal .dlg button:not(.x)');if(f)f.focus()}
+function close(){$('#modal').innerHTML='';}
+const modalOpen=()=>!!$('#modal .ov');
+
+/* ---------- workflow operations ---------- */
+function commit(msg){save();if(msg)toast(msg);const keep=modalOpen()?$('#modal .dlg').dataset.ctx:null;render()}
+function assignDriver(p,driverId,kind,from,to){const ck=me().id;const t=mkTask(p,driverId,kind,from,to,Date.now(),'Assigned');ev(p,Date.now(),'Assigned to driver','Assigned',ck,null,'Driver '+uname(driverId)+' · task '+t.id);
+  notify('task_assigned',[driverId],subjFor('task_assigned',p),`${kind}: ${from} → ${to}. Due ${fmtT(t.due)}.`);return t}
+function deliveryRoute(p){const to=uid(p.to);return [mrName(p.mr),to?to.office:'']}
+const A={
+ login(el){S.me=el.dataset.id;save();location.hash='';render();toast('Signed in with Entra ID SSO as '+uname(S.me))},
+ loginOther(){S.me=$('#otherU').value;save();location.hash='';render()},
+ logout(){S.me=null;save();if(live)A.live();render()},
+ parcel(el){parcelModal(el.dataset.id)},request(el){requestModal(el.dataset.id)},
+ close(){close()},ovClose(el,e){if(e.target===el)close()},
+ mrFilter(el){pf={q:'',st:'',type:'',mr:el.dataset.id};location.hash='parcels'},
+ rf(el){rf=el.dataset.id;render()},adTab(el){adTab=el.dataset.id;render()},
+ nSel(el){nSel=+el.dataset.id;const n=S.notes.find(x=>x.id===nSel);if(n)n.read=true;save();render()},
+ nAll(){nAll=!nAll;render()},readAll(){S.notes.forEach(n=>{if(n.to===S.me)n.read=true});commit('All marked as read')},
+ label(el){labelModal(el.dataset.id)},
+ doPrint(el){const p=pid(el.dataset.id);ev(p,Date.now(),'Label printed',p.status,S.me,null,S.settings.printer.split(' · ')[0]);save();try{window.print()}catch(e){}toast('Label sent to printer and logged')},
+ copy(el){const t=$('#'+el.dataset.t);copyText(t.value)},
+ shelve(el){const p=pid(el.dataset.id);p.shelf=p.shelf||shelfFor(p.mr);ev(p,Date.now(),'Label printed and shelved','Ready for collection',S.me,null,'Shelf '+p.shelf);notify('ready_for_collection',[p.to],subjFor('ready_for_collection',p),bodyFor('ready_for_collection',p));commit('Shelved; recipient notified');parcelModal(p.id)},
+ collect(el){const p=pid(el.dataset.id);const to=uid(p.to);open(`<h2>Proof of collection · <span class="mono">${p.id}</span></h2><form data-f="collect" data-id="${p.id}" class="grid"><div class="sm">Recipient: <b>${esc(to?.name||'')}</b> · shelf ${esc(p.shelf)}</div>
+   <div class="grid g2"><label>Pickup code or QR scan<input name="code" autocomplete="off" placeholder="6 digits" required></label><label>ID checked<select name="idcheck"><option>University ID card</option><option>Qatar ID</option><option>Passport</option><option>Authorised delegate (letter)</option></select></label></div>
+   <label>Collected by<input name="name" value="${esc((to?.name||'').replace(/^(Dr\.|Prof\.)\s*/,''))}" required></label><div><span class="sm mute">Signature</span><canvas class="sig" id="sig" width="600" height="160"></canvas><button type="button" class="btn s" data-a="sigClear" style="margin-top:6px">Clear</button></div>
+   <p class="note">Demo hint: the pickup code is ${p.code}.</p><div class="actions"><button class="btn p" type="submit">Confirm collection</button></div></form>`);sigPad($('#sig'))},
+ sigClear(){const c=$('#sig');sigPad(c)},
+ assignP(el){const p=pid(el.dataset.id);open(`<h2>Assign ${p.id} to a driver</h2><label>Driver<select id="apD">${S.users.filter(x=>x.role==='driver'&&x.active).map(d=>`<option value="${d.id}">${esc(d.name)}</option>`).join('')}</select></label><div class="actions"><button class="btn p" data-a="assignQ" data-id="${p.id}" data-sel="apD">Assign</button></div>`)},
+ assignQ(el){const p=pid(el.dataset.id);const d=$('#'+(el.dataset.sel||'drv-'+p.id)).value;const rq=S.requests.find(r=>r.parcel===p.id&&r.status==='Approved')||S.requests.find(r=>r.id===p.req&&r.status==='Approved');
+   if(rq){doRq(rq,'assign',d)}else{const [f,t]=deliveryRoute(p);assignDriver(p,d,'Delivery',f,t)}close();commit(p.id+' assigned to '+uname(d))},
+ assignShelf(){const id=$('#shelfP')?.value;if(!id)return;const p=pid(id);const [f,t]=deliveryRoute(p);assignDriver(p,$('#shelfD').value,'Delivery',f,t);commit(p.id+' assigned for desk delivery')},
+ move(el){const p=pid(el.dataset.id);open(`<h2>Move or transfer custody · <span class="mono">${p.id}</span></h2><form data-f="move" data-id="${p.id}" class="grid g2"><label>New mailroom<select name="mr">${MAILROOMS.map(m=>`<option value="${m.id}" ${m.id===p.mr?'selected':''}>${esc(m.name)}</option>`).join('')}</select></label><label>Shelf<input name="shelf" value="${esc(p.shelf)}"></label><label>Hand custody to<select name="to">${S.users.filter(x=>['mailroom','admin','driver'].includes(x.role)).map(x=>`<option value="${x.id}" ${x.id===S.me?'selected':''}>${esc(x.name)} (${ROLES[x.role]})</option>`).join('')}</select></label><label>Reason<input name="note" placeholder="e.g. moved to oversized storage"></label><div class="actions" style="grid-column:1/-1"><button class="btn p" type="submit">Record transfer</button></div></form>`)},
+ handover(el){const p=pid(el.dataset.id);open(`<h2>Hand ${p.id} to carrier</h2><form data-f="handover" data-id="${p.id}" class="grid g2"><label>Carrier<select name="carrier">${CARRIERS.map(c=>`<option ${c===p.carrier?'selected':''}>${c}</option>`).join('')}</select></label><label>Carrier waybill<input name="trk" value="${trkFor(p.carrier)}" required></label><label>Courier name<input name="courier" placeholder="Driver collecting"></label><div class="actions" style="grid-column:1/-1"><button class="btn p" type="submit">Confirm handover</button></div></form>`)},
+ except(el){const p=pid(el.dataset.id);open(`<h2>Flag exception · ${p.id}</h2><form data-f="except" data-id="${p.id}"><label>Reason<select name="r"><option>Damaged on arrival</option><option>Recipient not found in directory</option><option>Wrong mailroom</option><option>Suspicious item – security hold</option><option>Customs / duty payable</option></select></label><label style="margin-top:8px">Notes<input name="note"></label><div class="actions"><button class="btn p d" type="submit">Flag exception</button></div></form>`)},
+ resolve(el){const p=pid(el.dataset.id);p.shelf=p.shelf||shelfFor(p.mr);ev(p,Date.now(),'Exception resolved; returned to shelf','Ready for collection',S.me,null,'Shelf '+p.shelf);notify('ready_for_collection',[p.to],subjFor('ready_for_collection',p),bodyFor('ready_for_collection',p));close();commit('Exception resolved')},
+ rts(el){const p=pid(el.dataset.id);ev(p,Date.now(),'Returned to sender','Returned to sender',S.me,uname(S.me)+' → '+p.carrier,'');close();commit(p.id+' returned to sender')},
+ remind(){const u=me();const P=scopeP(u).filter(p=>p.status==='Ready for collection'&&Date.now()-p.updated>S.settings.reminderH*H);P.forEach(p=>{ev(p,Date.now(),'Collection reminder sent','Ready for collection','System',null,'Manual reminder by '+u.name);notify('reminder',[p.to],subjFor('reminder',p),bodyFor('reminder',p))});commit(P.length+' reminders sent')},
+ rq(el){const r=S.requests.find(x=>x.id===el.dataset.id);const op=el.dataset.op;
+   if(op==='reject'||op==='resched'){$('#rqExtra').innerHTML=`<form data-f="rqx" data-id="${r.id}" data-op="${op}" class="grid g2" style="margin-top:12px">${op==='resched'?`<label>New date and time<input type="datetime-local" name="when" value="${localDT(Math.max(r.pref,Date.now())+D)}" required></label>`:''}<label>Reason<input name="note" required placeholder="${op==='reject'?'e.g. Hazardous item, use approved courier':'e.g. Recipient on leave until Sunday'}"></label><div class="actions" style="grid-column:1/-1"><button class="btn p" type="submit">${op==='reject'?'Reject request':'Reschedule'}</button></div></form>`;return}
+   doRq(r,op,op==='assign'?$('#rqDriver').value:null);commit('Request '+r.id+' updated');requestModal(r.id)},
+ newReq(){newReqModal()},deskReq(el){newReqModal(el.dataset.id)},
+ pickup(el){const t=S.tasks.find(x=>x.id===el.dataset.id);open(`<h2>Scan to pick up · ${t.parcel}</h2><form data-f="pickup" data-id="${t.id}"><label>Scan the parcel barcode<input name="code" id="pkCode" autocomplete="off" required placeholder="Scan or type ${t.parcel}"></label><p class="note">Custody moves to you once the barcode matches. Demo hint: type ${t.parcel}.</p><div class="actions"><button class="btn p" type="submit">Confirm pickup</button><button type="button" class="btn" data-a="fillScan" data-id="${t.parcel}">Simulate scan</button></div></form>`)},
+ fillScan(el){$('#pkCode').value=el.dataset.id},
+ pod(el){podModal(el.dataset.id)},
+ fail(el){const t=S.tasks.find(x=>x.id===el.dataset.id);open(`<h2>Failed attempt · ${t.parcel}</h2><form data-f="fail" data-id="${t.id}"><label>Reason<select name="r"><option>Recipient not available</option><option>Office locked</option><option>Wrong address</option><option>Refused by recipient</option><option>Access restricted</option></select></label><label style="margin-top:8px">Next step<select name="next"><option value="return">Return to mailroom shelf and notify recipient</option><option value="retry">Retry later today (reschedule +2 h)</option></select></label><div class="actions"><button class="btn p" type="submit">Record attempt</button></div></form>`)},
+ simScan(){const P=scopeP(me()).filter(p=>!DONE.includes(p.status));const p=pick(P.length?P:S.parcels);lastScan=pick([p.id,p.trk||p.id,'PT:'+p.id]);render()},
+ scanThis(el){lastScan=el.dataset.id;render()},
+ ocrSample(el){const i=+el.dataset.i;const s=SAMPLES[i];const line=document.createElement('div');line.className='scanline';el.appendChild(line);$('#ocrStatus').textContent='Reading label…';setTimeout(()=>{line.remove();applyOcr(parseLabel(s.t),'OCR result ('+s.c+' label)')},1100)},
+ ocrParse(){const t=$('#ocrText').value;if(!t.trim())return toast('Paste label text first');applyOcr(parseLabel(t),'Parsed text')},
+ live(){if(live){clearInterval(live);live=null;toast('Live simulation stopped')}else{live=setInterval(tick,9000);toast('Live simulation on: new events every few seconds');tick()}render()},
+ sync(){const now=Date.now();const added=[];ENTRA_NEW.forEach(p=>{if(!S.users.some(u=>u.name===p[0])&&added.length<3){const u=mkUser(p,S.users.length+1);u.email=u.email;S.users.push(u);added.push(u.name)}});
+   const upd=S.users.find(u=>u.name==='Sara Ibrahim');if(upd&&upd.dept!=='Research Office'){upd.dept='Research Office';upd.mr='MR7';upd.office='RC 1-09'}
+   const leaver=S.users.find(u=>u.name==='Abdullah Saeed'&&u.active);if(leaver)leaver.active=false;
+   S.entra.total+=added.length-(leaver?1:0);S.entra.last=now;S.entra.log.unshift(`${fmtT(now)} · ${added.length} added${added.length?' ('+added.join(', ')+')':''}, ${upd?'1 updated (Sara Ibrahim moved to Research Office)':'0 updated'}, ${leaver?'1 disabled (Abdullah Saeed left)':'0 disabled'}`);
+   commit('Entra ID sync complete: '+added.length+' added')},
+ reset(){$('#resetAsk').innerHTML=`<div class="actions"><span class="sm">This replaces all demo data with fresh samples.</span><button class="btn d" data-a="resetYes">Yes, reset</button></div>`},
+ resetYes(){const m=S.me;seed();S.me=m;commit('Sample data reset')},
+ csv(el){copyText(toCsv(el.dataset.k))},
+ dl(el){try{const b=new Blob([toCsv(el.dataset.k)],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=el.dataset.k+'-'+localDate(Date.now())+'.csv';document.body.appendChild(a);a.click();a.remove();toast('Download started (if your viewer allows downloads)')}catch(e){toast('Download blocked here; use Copy CSV')}}
+};
+function doRq(r,op,arg){const by=S.me,now=Date.now();const p=pid(r.parcel);
+  if(op==='review')rqh(r,now,'Under review',by,'');
+  if(op==='approve'){rqh(r,now,'Approved',by,'Approved');
+    if(r.type!=='Desk delivery'&&!r.parcel){const req=uid(r.by);const ext=r.type==='Outbound shipment'?[r.to.split(', ')[0],r.to.split(', ').slice(1).join(', ')]:null;
+      const np=newParcel({type:r.type==='Outbound shipment'?'Outbound':'Internal',carrier:r.type==='Outbound shipment'?'DHL Express':'Internal',trk:'',to:r.toUser,ext,from:req.name,mr:r.mr,created:now,req:r.id,desc:r.desc});r.parcel=np.id;ev(np,now,'Request approved; label generated','Awaiting pickup',by,null,'Request '+r.id);np.custody=r.by}
+    notify('request_update',[r.by],`Request ${r.id} approved`,`Your ${r.type.toLowerCase()} request was approved. A driver will be assigned.`)}
+  if(op==='assign'){const pp=pid(r.parcel);r.driver=arg;const kind=r.type==='Outbound shipment'?'Pickup':r.type==='Internal transfer'?'Transfer':'Delivery';
+    const from=r.type==='Desk delivery'?mrName(pp.mr):r.from;const to=r.type==='Outbound shipment'?mrName(r.mr):r.to;const t=assignDriver(pp,arg,kind,from,to);t.due=Math.max(r.pref,now+H);rqh(r,now,'Assigned',by,'Driver '+uname(arg));notify('request_update',[r.by],`Request ${r.id}: driver assigned`,`${uname(arg)} will handle it by ${fmtT(t.due)}.`)}
+  if(op==='close')rqh(r,now,'Closed',by,'');
+  if(op==='cancel')rqh(r,now,'Cancelled',by,'Cancelled by requester')}
+function copyText(t){try{navigator.clipboard.writeText(t).then(()=>toast('Copied to clipboard'),()=>toast('Copy blocked by this viewer'))}catch(e){toast('Copy blocked by this viewer')}}
+function toCsv(k){const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const u=me();
+  if(k==='audit'){const P=new Set(scopeP(u).map(p=>p.id));return ['time,parcel,event,status,by,custody,location,note',...S.audit.filter(a=>P.has(a.pid)).map(a=>[new Date(a.ts).toISOString(),a.pid,a.act,a.status,uname(a.by),a.custody,a.loc,a.note].map(q).join(','))].join('\n')}
+  const r=modalCtx.report;return ['mailroom,parcels,inbound,completed,avg_intake_min,per_staff_day,on_shelf,shelf_use_pct',...r.mrRows.map(x=>[x.m.name,x.n,x.in,x.done,Math.round(x.avg/60000),x.per,x.sh,x.util].map(q).join(','))].join('\n')}
+
+/* forms */
+const F={
+ async intake(fd,f){const to=uid(fd.get('to'));if(!to)return toast('Choose a recipient');const now=Date.now();
+   const p=newParcel({type:'Inbound',carrier:fd.get('carrier'),trk:fd.get('trk').trim(),to:to.id,from:fd.get('from')||'Unknown sender',mr:fd.get('mr'),created:now,weight:fd.get('weight')||'1.0',pieces:+fd.get('pieces')||1,flag:fd.get('flag')});
+   ev(p,now,'Received at mailroom (OCR capture)','Registered',S.me,'Carrier → '+uname(S.me),'Logged by '+uname(S.me));p.shelf=fd.get('shelf')||shelfFor(p.mr);
+   ev(p,now+1000,'Label printed and shelved','Ready for collection',S.me,null,'Shelf '+p.shelf+' · '+S.settings.printer.split(' · ')[0]);
+   notify('parcel_received',[to.id],subjFor('parcel_received',p),`${p.carrier} ${p.trk} from ${p.from} arrived at ${mrName(p.mr)}.`);
+   if(fd.get('handling')==='desk'){const [a,b]=deliveryRoute(p);assignDriver(p,S.users.find(x=>x.role==='driver'&&x.active).id,'Delivery',a,b);toast('Desk delivery task created for dispatch')}
+   else notify('ready_for_collection',[to.id],subjFor('ready_for_collection',p),bodyFor('ready_for_collection',p));
+   save();render();labelModal(p.id);toast(p.id+' saved; '+to.name+' notified')},
+ newReq(fd){const u=me();const type=fd.get('type');const now=Date.now();let to,toUser=null,parcel=null;
+   if(type==='Outbound shipment'){if(!fd.get('ext'))return toast('Enter the external recipient');to=fd.get('ext')+', '+(fd.get('addr')||'')}
+   else if(type==='Internal transfer'){toUser=fd.get('toUser');to=uname(toUser)+' · '+uid(toUser).office}
+   else{parcel=fd.get('parcel');if(!parcel)return toast('No parcel to deliver');to=u.name+' · '+u.office}
+   const r=newRequest({type,by:u.id,created:now,pref:new Date(fd.get('pref')).getTime()||now+3*H,mr:u.mr,from:fd.get('from'),to,toUser,parcel,desc:fd.get('desc')||(type==='Desk delivery'?'Please deliver to my office':''),priority:fd.get('priority')});
+   rqh(r,now,'Submitted',u.id,'Request submitted via portal');notify('request_submitted',staffOf(r.mr),`New ${type.toLowerCase()} request ${r.id}`,`${u.name}: ${r.desc||type} → ${to}`);
+   close();commit('Request '+r.id+' submitted for approval')},
+ rqx(fd,f){const r=S.requests.find(x=>x.id===f.dataset.id);const op=f.dataset.op;const now=Date.now();
+   if(op==='reject'){rqh(r,now,'Rejected',S.me,fd.get('note'));notify('request_update',[r.by],`Request ${r.id} rejected`,fd.get('note'))}
+   else{const w=new Date(fd.get('when')).getTime();r.pref=w;r.hist.push({ts:now,status:r.status,by:S.me,note:'Rescheduled to '+fmtT(w)+' – '+fd.get('note')});const t=r.parcel&&S.tasks.find(x=>x.parcel===r.parcel&&!['Done','Failed'].includes(x.status));if(t)t.due=w;
+     notify('request_update',[r.by,...(t?[t.driver]:[])],`Request ${r.id} rescheduled`,`New time ${fmtT(w)}. ${fd.get('note')}`)}
+   commit('Request '+r.id+' '+(op==='reject'?'rejected':'rescheduled'));requestModal(r.id)},
+ collect(fd,f){const p=pid(f.dataset.id);const c=String(fd.get('code')).trim();const ok=c===p.code||c==='PICKUP:'+p.id+':'+p.code;if(!ok)return toast('Pickup code does not match');
+   const sig=$('#sig');if(sig.dataset.blank)return toast('Ask the recipient to sign');const now=Date.now();
+   p.pod={kind:'Collection',name:fd.get('name'),ts:now,sig:sig.toDataURL('image/png'),by:S.me,idcheck:fd.get('idcheck')};
+   ev(p,now,'Collected at counter (proof of collection)','Collected',S.me,uname(S.me)+' → '+fd.get('name'),'Pickup code verified; '+fd.get('idcheck'));
+   notify('delivered',[p.to],subjFor('delivered',p),`Collected by ${fd.get('name')} at ${fmtT(now)}.`);close();commit('Collection confirmed with signature')},
+ move(fd,f){const p=pid(f.dataset.id);const from=uname(p.custody);p.mr=fd.get('mr');p.shelf=fd.get('shelf');const st=p.status==='Registered'?'Ready for collection':p.status;
+   ev(p,Date.now(),'Custody transfer / location change',st,S.me,from+' → '+uname(fd.get('to')),fd.get('note'));close();commit('Transfer recorded in audit trail')},
+ handover(fd,f){const p=pid(f.dataset.id);p.carrier=fd.get('carrier');p.trk=fd.get('trk');ev(p,Date.now(),'Handed to carrier '+p.carrier,'Handed to carrier',S.me,uname(S.me)+' → '+p.carrier,'Waybill '+p.trk+(fd.get('courier')?' · courier '+fd.get('courier'):''));p.custody=p.carrier;
+   const r=S.requests.find(x=>x.id===p.req);if(r){rqh(r,Date.now(),'Completed',S.me,'Waybill '+p.trk);notify('handed_to_carrier',[r.by],subjFor('handed_to_carrier',p),bodyFor('handed_to_carrier',p))}close();commit('Handed to '+p.carrier)},
+ except(fd,f){const p=pid(f.dataset.id);ev(p,Date.now(),'Exception: '+fd.get('r'),'Exception',S.me,null,fd.get('note'));notify('exception',[p.to,...staffOf(p.mr)],subjFor('exception',p),fd.get('r')+'. '+(fd.get('note')||''));close();commit('Exception flagged; recipient and mailroom notified')},
+ pickup(fd,f){const t=S.tasks.find(x=>x.id===f.dataset.id);const p=pid(t.parcel);const c=String(fd.get('code')).trim().toUpperCase().replace(/^PT:/,'');if(c!==p.id&&c!==String(p.trk).toUpperCase())return toast('Barcode does not match '+p.id);
+   const from=uname(p.custody);t.status='Picked up';const st=t.kind==='Delivery'?'Out for delivery':'Picked up';ev(p,Date.now(),t.kind==='Delivery'?'Picked up by driver':'Picked up from requester',st,S.me==='U100'?t.driver:S.me,from+' → '+uname(t.driver),'Barcode verified');p.custody=t.driver;
+   if(t.kind==='Delivery')notify('out_for_delivery',[p.to],subjFor('out_for_delivery',p),bodyFor('out_for_delivery',p));
+   const r=S.requests.find(x=>x.parcel===p.id&&x.status==='Assigned');if(r)rqh(r,Date.now(),'In progress',t.driver,'');
+   if(t.kind==='Transfer')ev(p,Date.now()+1000,'In transit between buildings','In transit',t.driver,null,'');close();commit('Custody transferred to '+uname(t.driver))},
+ async pod(fd,f){const t=S.tasks.find(x=>x.id===f.dataset.id);const p=pid(t.parcel);const sig=$('#sig');if(sig.dataset.blank)return toast('A signature is required');const photo=await readPhoto($('#podPhoto'));const now=Date.now();
+   const r=S.requests.find(x=>x.parcel===p.id&&['Assigned','In progress'].includes(x.status));
+   if(t.kind==='Pickup'){ev(p,now,'Received at mailroom for dispatch','At mailroom',t.driver,uname(t.driver)+' → '+fd.get('name'),fd.get('note'),{sig:true});p.custody=staffOf(p.mr)[0];t.status='Done';t.done=now;p.handover={name:fd.get('name'),ts:now,sig:sig.toDataURL('image/png')}}
+   else{p.pod={kind:'Delivery',name:fd.get('name'),ts:now,sig:sig.toDataURL('image/png'),by:t.driver,photo,note:fd.get('note')};ev(p,now,'Delivered (electronic POD)','Delivered',t.driver,uname(t.driver)+' → '+fd.get('name'),fd.get('note')||'Signed at '+t.to);p.custody=p.to||fd.get('name');t.status='Done';t.done=now;
+     notify('delivered',[p.to,r?.by].filter(Boolean),subjFor('delivered',p),`Signed for by ${fd.get('name')} at ${fmtT(now)}.`);if(r)rqh(r,now,'Completed',t.driver,'POD captured')}
+   close();commit(t.kind==='Pickup'?'Handed over at mailroom':'Delivered with e-signature POD')},
+ fail(fd,f){const t=S.tasks.find(x=>x.id===f.dataset.id);const p=pid(t.parcel);const now=Date.now();
+   if(fd.get('next')==='retry'){t.due=now+2*H;t.note='Retry: '+fd.get('r');ev(p,now,'Delivery attempt failed – retry scheduled',p.status,t.driver,null,fd.get('r')+' · retry by '+fmtT(t.due));notify('exception',[p.to],`Missed delivery: ${p.id}`,`${fd.get('r')}. We will try again by ${fmtT(t.due)}.`)}
+   else{t.status='Failed';t.done=now;t.note=fd.get('r');ev(p,now,'Delivery attempt failed – returned to shelf','Ready for collection',t.driver,uname(t.driver)+' → '+uname(staffOf(p.mr)[0]),fd.get('r'));p.custody=staffOf(p.mr)[0];notify('exception',[p.to,...staffOf(p.mr)],`Missed delivery: ${p.id}`,`${fd.get('r')}. Your parcel is back at ${mrName(p.mr)} for collection (code ${p.code}).`)}
+   close();commit('Failed attempt recorded')},
+ driverMsg(fd,f){const to=fd.get('to')==='all'?S.users.filter(x=>x.role==='driver'&&x.active).map(x=>x.id):[fd.get('to')];notify('driver_custom',to,'Message from dispatch',fd.get('msg'));f.reset();commit('Sent to '+to.length+' driver'+(to.length>1?'s':''))},
+ rules(fd){for(const e in EVENTS)for(const c in CHANNELS)S.settings.matrix[e][c]=fd.get(e+'.'+c)==='on';S.settings.sender=fd.get('sender')||'mailroom';S.settings.domain=fd.get('domain')||'uni.edu.qa';S.settings.reminderH=+fd.get('reminderH')||48;commit('Notification rules saved')},
+ scan(fd){lastScan=String(fd.get('q')||'').trim();const f=findAny(lastScan);if(f.p&&scopeP(me()).includes(f.p))ev(f.p,Date.now(),'Scanned',f.p.status,S.me,null,'Lookup at '+(me().role==='driver'?'vehicle':'counter'));save();render();setTimeout(()=>$('#scanIn')?.select(),0)}
+};
+
+/* live simulation */
+function tick(){const now=Date.now();const r=R();let msg='';
+  const act=S.tasks.filter(t=>!['Done','Failed'].includes(t.status));
+  if(r<.45||!act.length){const rec=pick(S.users.filter(u=>u.role==='recipient'&&u.active));const c=pick(CARRIERS);const ck=staffOf(rec.mr).find(x=>uid(x).role==='mailroom')||'U100';
+    const p=newParcel({type:'Inbound',carrier:c,trk:trkFor(c),to:rec.id,from:pick(SENDERS),mr:rec.mr,created:now,weight:(R()*5+.2).toFixed(1)});
+    ev(p,now,'Received at mailroom (OCR capture)','Registered',ck,'Carrier → '+uname(ck),'Live feed');p.shelf=shelfFor(p.mr);ev(p,now+500,'Label printed and shelved','Ready for collection',ck,null,'Shelf '+p.shelf);
+    notify('ready_for_collection',[rec.id],subjFor('ready_for_collection',p),bodyFor('ready_for_collection',p));msg=`${p.id} received at ${mrName(p.mr)} for ${rec.name}`}
+  else{const t=pick(act);const p=pid(t.parcel);
+    if(t.status==='Assigned'){t.status='Picked up';ev(p,now,t.kind==='Delivery'?'Picked up by driver':'Picked up from requester',t.kind==='Delivery'?'Out for delivery':'Picked up',t.driver,uname(p.custody)+' → '+uname(t.driver),'Live feed');p.custody=t.driver;msg=`${uname(t.driver)} picked up ${p.id}`}
+    else if(t.kind!=='Pickup'){p.pod={kind:'Delivery',name:(uname(p.to)||'Recipient').replace(/^(Dr\.|Prof\.)\s*/,''),ts:now,sig:'seed',by:t.driver};ev(p,now,'Delivered (electronic POD)','Delivered',t.driver,uname(t.driver)+' → '+uname(p.to),'Live feed');t.status='Done';t.done=now;p.custody=p.to;
+      const rq=S.requests.find(x=>x.parcel===p.id&&['Assigned','In progress'].includes(x.status));if(rq)rqh(rq,now,'Completed',t.driver,'POD captured');notify('delivered',[p.to],subjFor('delivered',p),'Signed for at '+fmtT(now));msg=`${p.id} delivered by ${uname(t.driver)}`}
+    else{const ck=staffOf(p.mr)[0];ev(p,now,'Received at mailroom for dispatch','At mailroom',t.driver,uname(t.driver)+' → '+uname(ck),'Live feed');t.status='Done';t.done=now;msg=`${p.id} dropped at ${mrName(p.mr)} for dispatch`}}
+  save();toast('Live: '+msg);
+  const ae=document.activeElement;if(!modalOpen()&&!(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)))render()}
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el||el.tagName==='SELECT')return;const fn=A[el.dataset.a];if(!fn)return;if(el.tagName==='A'||el.tagName==='TR'||el.tagName==='BUTTON')e.preventDefault();fn(el,e)});
+document.addEventListener('submit',e=>{const f=e.target;if(!f.dataset.f)return;e.preventDefault();F[f.dataset.f](new FormData(f),f)});
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.id==='pfst'){pf.st=t.value;render()}if(t.id==='pftype'){pf.type=t.value;render()}if(t.id==='pfmr'){pf.mr=t.value;render()}
+  if(t.id==='afact'){af.act=t.value;render()}if(t.id==='afdays'){af.days=t.value;render()}
+  if(t.id==='rpdays'){rp.days=t.value;render()}if(t.id==='rpmr'){rp.mr=t.value;render()}
+  if(t.id==='drvSel'){drvSel=t.value;render()}
+  if(t.dataset.a==='role'){const u=uid(t.dataset.id);u.role=t.value;u.scope=t.value==='admin'?MAILROOMS.map(m=>m.id):t.value==='mailroom'?[u.mr]:[];commit(u.name+' is now '+ROLES[t.value])}
+  if(t.id==='ocrFile'&&t.files[0]){const url=URL.createObjectURL(t.files[0]);$('#ocrPrev').innerHTML=`<img src="${url}" alt="Uploaded label" style="max-width:100%;max-height:120px;border-radius:6px">`;$('#ocrStatus').textContent='Reading uploaded image…';
+    setTimeout(()=>{const s=pick(SAMPLES);applyOcr(parseLabel(s.t),'Simulated OCR of uploaded photo')},1200)}});
+let tmr;document.addEventListener('input',e=>{const t=e.target;if(['pfq','afq'].includes(t.id)){clearTimeout(tmr);tmr=setTimeout(()=>{if(t.id==='pfq')pf.q=t.value;else af.q=t.value;const pos=t.selectionStart;render();const n=$('#'+t.id);if(n){n.focus();n.setSelectionRange(pos,pos)}},250)}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modalOpen())close()});
+window.addEventListener('hashchange',()=>{close();render();window.scrollTo(0,0)});
+window.addEventListener('storage',e=>{if(e.key===KEY){const m=S.me;load();S.me=m;if(!modalOpen())render()}});
+load();render();
+}
+</script>
+</body>
+</html>
